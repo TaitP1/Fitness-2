@@ -387,12 +387,81 @@ const AnatomyVisualizer = {
             </svg>
           </div>
         `;
+      case "bench":
+        return `
+          <div class="biomech-graphic">
+            <svg viewBox="0 0 200 160" class="graphic-svg" xmlns="http://www.w3.org/2000/svg">
+              <text x="100" y="20" fill="#94a3b8" font-size="11" text-anchor="middle" font-weight="600">HORIZONTAL PRESS: SCAPULAR RETRACTION &amp; PEC STRETCH</text>
+              <!-- Incline / Flat Bench Pad -->
+              <line x1="45" y1="115" x2="125" y2="95" stroke="#475569" stroke-width="6" stroke-linecap="round" />
+              <line x1="65" y1="110" x2="65" y2="144" stroke="#334155" stroke-width="4" />
+              <line x1="110" y1="99" x2="110" y2="144" stroke="#334155" stroke-width="4" />
+              <!-- Lifter on Bench -->
+              <circle cx="52" cy="96" r="9" fill="#38bdf8" />
+              <line x1="60" y1="98" x2="115" y2="86" stroke="#10b981" stroke-width="7" stroke-linecap="round" />
+              <!-- Pressing Arm & Dumbbell/Barbell Path -->
+              <line x1="78" y1="94" x2="78" y2="46" stroke="#10b981" stroke-width="5" stroke-linecap="round" />
+              <line x1="78" y1="42" x2="78" y2="85" stroke="#06b6d4" stroke-width="2" stroke-dasharray="3,3" />
+              <circle cx="78" cy="44" r="7" fill="#f59e0b" />
+              <!-- Cues box -->
+              <rect x="132" y="45" width="60" height="42" rx="4" fill="#1e293b" stroke="#334155" />
+              <text x="162" y="61" fill="#10b981" font-size="9" text-anchor="middle" font-weight="bold">Deep Stretch</text>
+              <text x="162" y="76" fill="#94a3b8" font-size="8" text-anchor="middle">45° Elbow Tuck</text>
+            </svg>
+          </div>
+        `;
+      case "lunge":
+        return `
+          <div class="biomech-graphic">
+            <svg viewBox="0 0 200 160" class="graphic-svg" xmlns="http://www.w3.org/2000/svg">
+              <line x1="20" y1="145" x2="180" y2="145" stroke="#475569" stroke-width="3" stroke-linecap="round" />
+              <text x="100" y="20" fill="#94a3b8" font-size="11" text-anchor="middle" font-weight="600">SPLIT SQUAT: UNILATERAL QUAD &amp; GLUTE OVERLOAD</text>
+              <!-- Rear Bench Pad -->
+              <rect x="135" y="108" width="28" height="36" rx="4" fill="#334155" />
+              <!-- Lifter -->
+              <circle cx="88" cy="48" r="9" fill="#38bdf8" />
+              <line x1="88" y1="57" x2="96" y2="98" stroke="#10b981" stroke-width="7" stroke-linecap="round" />
+              <!-- Front Leg (90 deg knee flexion) -->
+              <line x1="96" y1="98" x2="65" y2="102" stroke="#10b981" stroke-width="6" stroke-linecap="round" />
+              <line x1="65" y1="102" x2="65" y2="143" stroke="#38bdf8" stroke-width="6" stroke-linecap="round" />
+              <!-- Rear Elevated Leg -->
+              <line x1="96" y1="98" x2="118" y2="125" stroke="#10b981" stroke-width="5" stroke-linecap="round" />
+              <line x1="118" y1="125" x2="142" y2="110" stroke="#38bdf8" stroke-width="5" stroke-linecap="round" />
+              <!-- Dumbbell in Hand -->
+              <rect x="88" y="95" width="14" height="8" rx="2" fill="#f59e0b" />
+              <!-- Cues box -->
+              <rect x="130" y="42" width="62" height="42" rx="4" fill="#1e293b" stroke="#334155" />
+              <text x="161" y="58" fill="#10b981" font-size="9" text-anchor="middle" font-weight="bold">15° Torso Lean</text>
+              <text x="161" y="73" fill="#94a3b8" font-size="8" text-anchor="middle">Full Hip Stretch</text>
+            </svg>
+          </div>
+        `;
+      case "curl":
+        return `
+          <div class="biomech-graphic">
+            <svg viewBox="0 0 200 160" class="graphic-svg" xmlns="http://www.w3.org/2000/svg">
+              <text x="100" y="20" fill="#94a3b8" font-size="11" text-anchor="middle" font-weight="600">ELBOW FLEXION / EXTENSION: LENGTHENED TENSION</text>
+              <circle cx="88" cy="48" r="9" fill="#38bdf8" />
+              <line x1="88" y1="57" x2="82" y2="112" stroke="#38bdf8" stroke-width="7" stroke-linecap="round" />
+              <!-- Upper Arm Fixed Back -->
+              <line x1="86" y1="62" x2="78" y2="96" stroke="#10b981" stroke-width="5" stroke-linecap="round" />
+              <!-- Forearm Curling Arc -->
+              <line x1="78" y1="96" x2="112" y2="68" stroke="#10b981" stroke-width="5" stroke-linecap="round" />
+              <path d="M82,122 Q118,110 112,68" fill="none" stroke="#06b6d4" stroke-width="2" stroke-dasharray="3,3" />
+              <circle cx="114" cy="66" r="6" fill="#f59e0b" />
+              <!-- Cues box -->
+              <rect x="130" y="48" width="62" height="42" rx="4" fill="#1e293b" stroke="#334155" />
+              <text x="161" y="64" fill="#10b981" font-size="9" text-anchor="middle" font-weight="bold">Elbows Pinned</text>
+              <text x="161" y="79" fill="#94a3b8" font-size="8" text-anchor="middle">Full Stretch</text>
+            </svg>
+          </div>
+        `;
       default:
         // Generic strength graphic
         return `
           <div class="biomech-graphic">
             <svg viewBox="0 0 200 160" class="graphic-svg" xmlns="http://www.w3.org/2000/svg">
-              <text x="100" y="25" fill="#94a3b8" font-size="11" text-anchor="middle" font-weight="600">STRICT REPETITION FORM & FULL ROM</text>
+              <text x="100" y="25" fill="#94a3b8" font-size="11" text-anchor="middle" font-weight="600">STRICT REPETITION FORM &amp; FULL ROM</text>
               <circle cx="100" cy="55" r="12" fill="#38bdf8" />
               <line x1="100" y1="67" x2="100" y2="115" stroke="#10b981" stroke-width="7" stroke-linecap="round" />
               <circle cx="100" cy="90" r="16" fill="none" stroke="#06b6d4" stroke-width="2" stroke-dasharray="4,4" />

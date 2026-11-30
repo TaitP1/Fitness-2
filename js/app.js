@@ -948,11 +948,13 @@ class FitnessApp {
           ? `<span class="topset-pill">🔥 Top Set: 3-5 @ RPE 8</span>`
           : `${exItem.reps} reps @ RPE ${adjustedTargetRPE}`;
 
-        const savedSet = this.state.currentSession.setsData[setKey] || {
-          weight: defaultRowWeight,
-          reps: defaultRowReps,
-          rpe: defaultRowRpe,
-          completed: false
+        const rawSaved = this.state.currentSession.setsData[setKey] || {};
+        const savedSet = {
+          weight: (rawSaved.weight !== undefined && rawSaved.weight !== null && rawSaved.weight !== "") ? rawSaved.weight : defaultRowWeight,
+          reps: (rawSaved.reps !== undefined && rawSaved.reps !== null && rawSaved.reps !== "") ? rawSaved.reps : defaultRowReps,
+          rpe: (rawSaved.rpe !== undefined && rawSaved.rpe !== null && rawSaved.rpe !== "") ? rawSaved.rpe : defaultRowRpe,
+          completed: !!rawSaved.completed,
+          isPR: !!rawSaved.isPR
         };
 
         setsRows += `
@@ -960,6 +962,7 @@ class FitnessApp {
             <td class="col-setnum">
               <span class="set-label-desktop">${isStrengthTopSetRow ? "Top 1" : `Set ${s}`}</span>
               <span class="set-label-mobile">${isStrengthTopSetRow ? "T1" : `S${s}`}</span>
+              <span class="set-sub-target">${isStrengthTopSetRow ? "3-5 @ 8" : `${exItem.reps} @ ${adjustedTargetRPE}`}</span>
               ${savedSet.isPR ? `<span class="pr-row-badge" title="New Personal Record!">🏆 PR</span>` : ""}
             </td>
             <td class="col-target">${rowPrescLabel}</td>
@@ -967,23 +970,23 @@ class FitnessApp {
               <div class="weight-input-wrapper">
                 <input type="number" step="2.5" class="set-input set-weight-input" id="weight_${setKey}" 
                   value="${savedSet.weight !== undefined && savedSet.weight !== null ? savedSet.weight : ""}" placeholder="lbs"
-                  onchange="app.updateSet('${setKey}', 'weight', this.value)">
+                  onchange="app.updateSet('${setKey}', 'weight', this.value, ${autoTarget.e1rm || 0}, ${defaultRowReps}, ${defaultRowRpe})">
                 <div class="weight-quick-btns">
-                  <button type="button" class="btn-w-adj" onclick="app.adjustSetWeight('${setKey}', -5)">-5</button>
-                  <button type="button" class="btn-w-adj" onclick="app.adjustSetWeight('${setKey}', -2.5)">-2.5</button>
-                  <button type="button" class="btn-w-adj" onclick="app.adjustSetWeight('${setKey}', 2.5)">+2.5</button>
-                  <button type="button" class="btn-w-adj" onclick="app.adjustSetWeight('${setKey}', 5)">+5</button>
+                  <button type="button" class="btn-w-adj" onclick="app.adjustSetWeight('${setKey}', -5, ${autoTarget.e1rm || 0}, ${defaultRowReps}, ${defaultRowRpe})">-5</button>
+                  <button type="button" class="btn-w-adj" onclick="app.adjustSetWeight('${setKey}', -2.5, ${autoTarget.e1rm || 0}, ${defaultRowReps}, ${defaultRowRpe})">-2.5</button>
+                  <button type="button" class="btn-w-adj" onclick="app.adjustSetWeight('${setKey}', 2.5, ${autoTarget.e1rm || 0}, ${defaultRowReps}, ${defaultRowRpe})">+2.5</button>
+                  <button type="button" class="btn-w-adj" onclick="app.adjustSetWeight('${setKey}', 5, ${autoTarget.e1rm || 0}, ${defaultRowReps}, ${defaultRowRpe})">+5</button>
                 </div>
               </div>
             </td>
             <td class="col-input col-reps">
               <input type="number" class="set-input set-reps-input" id="reps_${setKey}" 
-                value="${savedSet.reps || ""}" placeholder="reps"
-                onchange="app.updateSet('${setKey}', 'reps', this.value)">
+                value="${savedSet.reps !== undefined && savedSet.reps !== null ? savedSet.reps : defaultRowReps}" placeholder="reps"
+                onchange="app.updateSet('${setKey}', 'reps', this.value, ${autoTarget.e1rm || 0}, ${defaultRowReps}, ${defaultRowRpe})">
             </td>
             <td class="col-input col-rpe">
               <select class="set-input set-rpe-select" id="rpe_${setKey}"
-                onchange="app.updateSet('${setKey}', 'rpe', this.value)">
+                onchange="app.updateSet('${setKey}', 'rpe', this.value, ${autoTarget.e1rm || 0}, ${defaultRowReps}, ${defaultRowRpe})">
                 ${[6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10].map(r => `
                   <option value="${r}" ${parseFloat(savedSet.rpe) === r ? "selected" : ""}>${r}</option>
                 `).join("")}
@@ -1000,6 +1003,13 @@ class FitnessApp {
         `;
       }
 
+      const inlineMusclesHtml = `
+        <div class="inline-muscle-chips">
+          ${(exDef.primaryMuscles || []).map(m => `<span class="m-chip m-chip-pri">🎯 ${AnatomyVisualizer.muscleLabels[m] ? AnatomyVisualizer.muscleLabels[m].split(" (")[0] : m}</span>`).join("")}
+          ${(exDef.secondaryMuscles || []).slice(0, 2).map(m => `<span class="m-chip m-chip-sec">${AnatomyVisualizer.muscleLabels[m] ? AnatomyVisualizer.muscleLabels[m].split(" (")[0] : m}</span>`).join("")}
+        </div>
+      `;
+
       exercisesHtml += `
         <div class="exercise-card ${showSupersetBadge ? "card-superset-active" : ""}" id="excard_${effectiveExId}">
           <div class="exercise-card-header">
@@ -1014,6 +1024,7 @@ class FitnessApp {
                 <span class="rest-tag">Rest: ${effectiveRest}s</span>
                 ${hasTopSetOnCard ? `<span class="topset-tag">🏋️ 1x3-5 Top-Set + Back-Offs</span>` : `<span class="science-tag">${exDef.category === "hypertrophy" ? "High Tension Hypertrophy" : "Functional Power"}</span>`}
               </div>
+              ${inlineMusclesHtml}
             </div>
             <div class="ex-header-actions">
               <button class="btn-guide" onclick="app.openExerciseModal('${effectiveExId}', '${subKey}')">
@@ -1357,7 +1368,7 @@ class FitnessApp {
     this.showToast("📅 Calendar with 2hr & 15m Lock-Screen Alarms (.ics) exported!", "success");
   }
 
-  adjustSetWeight(setKey, delta) {
+  adjustSetWeight(setKey, delta, e1rm = 0, fallbackReps = 8, fallbackRpe = 8.0) {
     timerManager.triggerHaptic(15);
     const wEl = document.getElementById(`weight_${setKey}`);
     let curr = wEl ? parseFloat(wEl.value) : 0;
@@ -1366,14 +1377,50 @@ class FitnessApp {
     if (wEl) {
       wEl.value = nextVal;
     }
-    this.updateSet(setKey, "weight", nextVal);
+    this.updateSet(setKey, "weight", nextVal, e1rm, fallbackReps, fallbackRpe);
   }
 
-  updateSet(setKey, field, value) {
+  updateSet(setKey, field, value, e1rm = 0, fallbackReps = 8, fallbackRpe = 8.0) {
     if (!this.state.currentSession.setsData[setKey]) {
       this.state.currentSession.setsData[setKey] = {};
     }
+    const wEl = document.getElementById(`weight_${setKey}`);
+    const rEl = document.getElementById(`reps_${setKey}`);
+    const rpeEl = document.getElementById(`rpe_${setKey}`);
+
+    // Preserve all three fields (weight, reps, rpe) so changing weight never blanks out reps or RPE
+    if (wEl && wEl.value !== "") {
+      this.state.currentSession.setsData[setKey].weight = parseFloat(wEl.value);
+    }
+    if (rEl && rEl.value !== "") {
+      this.state.currentSession.setsData[setKey].reps = parseInt(rEl.value, 10);
+    } else if (!this.state.currentSession.setsData[setKey].reps) {
+      this.state.currentSession.setsData[setKey].reps = fallbackReps;
+      if (rEl) rEl.value = fallbackReps;
+    }
+    if (rpeEl && rpeEl.value !== "") {
+      this.state.currentSession.setsData[setKey].rpe = parseFloat(rpeEl.value);
+    } else if (!this.state.currentSession.setsData[setKey].rpe) {
+      this.state.currentSession.setsData[setKey].rpe = fallbackRpe;
+      if (rpeEl) rpeEl.value = fallbackRpe;
+    }
+
     this.state.currentSession.setsData[setKey][field] = value;
+
+    // If user changed weight and we have an E1RM, dynamically adjust the suggested reps at their target RPE
+    if (field === "weight" && e1rm > 0 && parseFloat(value) > 0) {
+      const newW = parseFloat(value);
+      const targetRpe = parseFloat(this.state.currentSession.setsData[setKey].rpe) || fallbackRpe || 8.0;
+      const rir = Math.max(0, 10 - targetRpe);
+      // Inverse Brzycki: effectiveReps = 37 - (36 * weight / e1rm)
+      const estEffReps = Math.round(37 - (36 * newW) / e1rm);
+      const estTargetReps = Math.max(1, Math.min(25, estEffReps - Math.round(rir)));
+      if (rEl && estTargetReps >= 1 && estTargetReps <= 25) {
+        rEl.value = estTargetReps;
+        this.state.currentSession.setsData[setKey].reps = estTargetReps;
+      }
+    }
+
     this.saveState();
   }
 
