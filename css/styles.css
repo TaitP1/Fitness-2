@@ -2642,3 +2642,212 @@ html, body {
     padding: 4px 2px;
   }
 }
+
+/* ===================================================================
+   READINESS CHECK-IN, NUTRITION & BODYWEIGHT BAR, PR TROPHY BADGES
+   =================================================================== */
+
+.readiness-nutrition-bar {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 12px 16px;
+  margin-bottom: 18px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 14px;
+}
+
+.rn-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rn-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.readiness-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.btn-readiness {
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-readiness.active-opt {
+  background-color: rgba(16, 185, 129, 0.18);
+  border-color: var(--accent-emerald);
+  color: var(--accent-emerald);
+}
+
+.btn-readiness.active-mod {
+  background-color: rgba(245, 158, 11, 0.18);
+  border-color: var(--accent-amber);
+  color: var(--accent-amber);
+}
+
+.btn-readiness.active-low {
+  background-color: rgba(244, 63, 94, 0.18);
+  border-color: var(--accent-rose);
+  color: var(--accent-rose);
+}
+
+.nutrition-habits-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.habit-chip {
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.habit-chip input {
+  width: 14px;
+  height: 14px;
+  accent-color: var(--accent-emerald);
+}
+
+.habit-chip.chip-done {
+  background-color: rgba(16, 185, 129, 0.15);
+  border-color: var(--accent-emerald);
+  color: var(--accent-emerald);
+}
+
+.bw-quick-log {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.bw-input {
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  width: 68px;
+  padding: 4px 6px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.btn-bw-save {
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--accent-sky);
+  color: var(--accent-sky);
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.reminder-time-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.reminder-time-select {
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  padding: 4px 6px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+}
+
+/* PR Row Badge & PR Trophy Section */
+.pr-row-badge {
+  display: inline-block;
+  background: linear-gradient(135deg, #f59e0b, #eab308);
+  color: #090d16;
+  font-size: 9px;
+  font-weight: 900;
+  padding: 1px 5px;
+  border-radius: 4px;
+  margin-left: 3px;
+}
+
+.pr-trophy-section {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.pr-trophy-col {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 16px 18px;
+}
+
+.pr-trophy-col h3 {
+  font-size: 14px;
+  font-weight: 800;
+  margin-bottom: 12px;
+  color: var(--text-main);
+}
+
+.pr-pills-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pr-feed-item {
+  background-color: var(--bg-secondary);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pr-trophy-icon {
+  font-size: 18px;
+}
+
+.pr-feed-details {
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+}
+
+.pr-feed-details span {
+  font-size: 11px;
+  color: var(--text-muted);
+}

@@ -84,6 +84,17 @@ class WorkoutTimerManager {
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
         osc.start(now);
         osc.stop(now + 0.3);
+      } else if (type === "pr") {
+        this.triggerHaptic([100, 50, 100, 50, 220]);
+        // Celebratory 3-note PR fanfare arpeggio (C5 -> E5 -> C6)
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(523.25, now);
+        osc.frequency.setValueAtTime(659.25, now + 0.14);
+        osc.frequency.setValueAtTime(1046.5, now + 0.28);
+        gain.gain.setValueAtTime(0.28, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.8);
+        osc.start(now);
+        osc.stop(now + 0.8);
       }
     } catch (e) {
       console.warn("Audio playback not supported or user did not interact yet:", e);
@@ -119,9 +130,10 @@ class WorkoutTimerManager {
       this.emitTick();
 
       if (this.activeTimer.remaining <= 0) {
+        const finished = Object.assign({}, this.activeTimer);
         this.playBeep("complete");
         this.stopTimer();
-        this.emitComplete();
+        this.emitComplete(finished);
       }
     }, 1000);
 
@@ -328,8 +340,8 @@ class WorkoutTimerManager {
     this.onTickCallbacks.forEach(cb => cb(this.activeTimer));
   }
 
-  emitComplete() {
-    this.onCompleteCallbacks.forEach(cb => cb());
+  emitComplete(finishedTimer = null) {
+    this.onCompleteCallbacks.forEach(cb => cb(finishedTimer));
   }
 
   formatTime(totalSec) {

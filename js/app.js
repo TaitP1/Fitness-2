@@ -29,6 +29,16 @@ class FitnessApp {
       currentWeek: 1,
       currentDay: 1,
       wakeLockEnabled: true,
+      notificationsEnabled: false,
+      preferredReminderTime: "17:00",
+      readinessLevel: "optimal", // "optimal" | "moderate" | "low"
+      nutritionHabits: {}, // keyed by YYYY-MM-DD -> { protein: bool, creatine: bool, hydration: bool }
+      bodyweightHistory: [
+        { date: "2026-09-20", weight: 180.0 }
+      ],
+      prHistory: [
+        { id: "pr_init_1", date: "2026-09-21", exerciseId: "belt-squat", weight: 225, reps: 8, rpe: 7.5, e1rm: 298, type: "Baseline E1RM Record" }
+      ],
       travelMode: false,
       travelDay: 1,
       expressMode: false,
@@ -327,6 +337,105 @@ class FitnessApp {
     }
   }
 
+  // ==========================================
+  // SERVICE WORKER & LOCK-SCREEN NOTIFICATIONS
+  // ==========================================
+  async registerServiceWorker() {
+    if ("serviceWorker" in navigator) {
+      try {
+        this.swRegistration = await navigator.serviceWorker.register("./sw.js");
+      } catch (e) {
+        // Service worker registration optional on file:// protocol
+      }
+    }
+  }
+
+  getNotificationButtonLabel() {
+    if (!("Notification" in window)) {
+      return "🔕 Alerts: N/A";
+    }
+    if (this.state.notificationsEnabled && Notification.permission === "granted") {
+      return "🔔 Alerts: ON";
+    }
+    return "🔕 Enable Alerts";
+  }
+
+  updateNotificationsUI() {
+    const btn = document.getElementById("notifToggleBtn");
+    if (btn) {
+      const isOn = !!(this.state.notificationsEnabled && ("Notification" in window) && Notification.permission === "granted");
+      btn.innerHTML = this.getNotificationButtonLabel();
+      btn.classList.toggle("btn-awake-on", isOn);
+    }
+  }
+
+  async toggleNotifications() {
+    if (!("Notification" in window)) {
+      this.showToast("Browser notifications not available — use 'Add to Calendar (.ics)' for lock-screen alarms!", "info");
+      return;
+    }
+
+    if (this.state.notificationsEnabled && Notification.permission === "granted") {
+      this.state.notificationsEnabled = false;
+      this.saveState();
+      this.updateNotificationsUI();
+      this.showToast("🔕 Lock-Screen Push/Timer Notifications turned OFF", "info");
+      return;
+    }
+
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm === "granted") {
+        this.state.notificationsEnabled = true;
+        this.saveState();
+        this.updateNotificationsUI();
+        this.sendLockScreenNotification(
+          "🔔 ApexFit Lock-Screen Alerts Active!",
+          `Rest timers, PR celebrations & ${this.state.preferredReminderTime || "17:00"} workout accountability alerts are enabled.`,
+          "apexfit-welcome"
+        );
+        this.showToast("🔔 Lock-Screen Notifications ON!", "success");
+      } else {
+        this.state.notificationsEnabled = false;
+        this.saveState();
+        this.updateNotificationsUI();
+        this.showToast("Notification permission denied by browser settings.", "info");
+      }
+    } catch (e) {
+      this.showToast("Could not request notification permission in this context.", "info");
+    }
+  }
+
+  async sendLockScreenNotification(title, body, tag = "apexfit-alert") {
+    if (!this.state.notificationsEnabled || !("Notification" in window) || Notification.permission !== "granted") {
+      return;
+    }
+    try {
+      if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+        navigator.serviceWorker.controller.postMessage({
+          type: "SHOW_NOTIFICATION",
+          title,
+          body,
+          tag
+        });
+        return;
+      }
+      if (this.swRegistration && this.swRegistration.showNotification) {
+        await this.swRegistration.showNotification(title, {
+          body,
+          icon: "./icons/icon-192.png",
+          badge: "./icons/icon-192.png",
+          tag,
+          renotify: true
+        });
+        return;
+      }
+      new Notification(title, { body, icon: "./icons/icon-192.png", tag });
+    } catch (e) {
+      // Fallback if notification constructor restricted
+    }
+  }
+
   saveState() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state));
@@ -336,6 +445,7 @@ class FitnessApp {
   }
 
   init() {
+    this.registerServiceWorker();
     this.renderApp();
     this.bindGlobalEvents();
     this.setupTimerListeners();
@@ -349,8 +459,12 @@ class FitnessApp {
       this.updateTimerDock(timer);
     });
 
-    timerManager.onComplete(() => {
-      this.showToast("Rest Period Complete! Begin Next Set.", "success");
+    timerManager.onComplete((finishedTimer) => {
+      const label = finishedTimer && finishedTimer.exerciseName
+        ? `${finishedTimer.exerciseName} — Begin Next Set!`
+        : (finishedTimer && finishedTimer.title ? `${finishedTimer.title} Complete!` : "Rest Period Complete! Begin Next Set.");
+      this.showToast(`⏱️ ${label}`, "success");
+      this.sendLockScreenNotification("⏱️ ApexFit Timer Complete!", label, "apexfit-timer");
       this.updateTimerDock(null);
     });
   }
@@ -445,6 +559,8 @@ class FitnessApp {
     const root = document.getElementById("app-root");
     if (!root) return;
 
+    const notifActive = !!(this.state.notificationsEnabled && ("Notification" in window) && Notification.permission === "granted");
+
     root.innerHTML = `
       <header class="app-header">
         <div class="header-main-row">
@@ -461,11 +577,14 @@ class FitnessApp {
           <div class="header-center">
             <div class="athlete-badge">
               <span class="badge-dot"></span>
-              <strong>31y Male</strong> • 6ft • 180 lbs
+              <strong>31y Male</strong> • 6ft • ${this.state.profile.weight || 180} lbs
             </div>
           </div>
 
           <div class="header-right">
+            <button id="notifToggleBtn" class="header-btn ${notifActive ? "btn-awake-on" : ""}" title="Enable Lock-Screen Timer &amp; Workout Accountability Notifications">
+              ${this.getNotificationButtonLabel()}
+            </button>
             <button id="wakeLockToggleBtn" class="header-btn ${this.state.wakeLockEnabled ? "btn-awake-on" : ""}" title="Keep Phone Screen Awake during workouts">
               ${this.getWakeLockButtonLabel()}
             </button>
@@ -522,6 +641,13 @@ class FitnessApp {
     `;
 
     // Bind header events
+    const notifBtn = document.getElementById("notifToggleBtn");
+    if (notifBtn) {
+      notifBtn.addEventListener("click", () => {
+        this.toggleNotifications();
+      });
+    }
+
     const wakeBtn = document.getElementById("wakeLockToggleBtn");
     if (wakeBtn) {
       wakeBtn.addEventListener("click", () => {
@@ -597,11 +723,22 @@ class FitnessApp {
 
     // Rolling 4-Day Queue & Mode Toggles Bar
     const nextDayInRotation = activeDayNum < activeWorkoutsList.length ? activeDayNum + 1 : 1;
+    const todayIso = new Date().toISOString().split("T")[0];
+    const todayNutr = (this.state.nutritionHabits && this.state.nutritionHabits[todayIso]) || { protein: false, creatine: false, hydration: false };
+    const readiness = this.state.readinessLevel || "optimal";
+    const rpeOffset = readiness === "moderate" ? -0.5 : (readiness === "low" ? -1.0 : 0);
+    const loadMultiplier = readiness === "low" ? 0.95 : 1.0;
+
+    // Last trained date for Accountability Streak Shield
+    const hist = this.state.workoutHistory || [];
+    const lastWorkoutDate = hist.length > 0 ? hist[hist.length - 1].date : "None";
+    const prefTime = this.state.preferredReminderTime || "17:00";
+
     const modeToolbarHtml = `
       <div class="workout-modes-toolbar">
         <div class="rolling-queue-pill">
           <span class="queue-icon">🔄</span>
-          <span><strong>Rolling Rotation:</strong> Cycle #${this.state.currentWeek} • Day ${dayIndex + 1} → Day ${nextDayInRotation} <em>(Missed days shift forward automatically)</em></span>
+          <span><strong>Rolling Rotation:</strong> Cycle #${this.state.currentWeek} • Day ${dayIndex + 1} → Day ${nextDayInRotation} • <strong>Last Trained:</strong> ${lastWorkoutDate}</span>
         </div>
         <div class="mode-toggles-group">
           <button class="btn-mode-toggle ${isTravelMode ? "mode-active-amber" : ""}" onclick="app.toggleTravelMode()">
@@ -616,9 +753,58 @@ class FitnessApp {
           <button class="btn-mode-toggle" onclick="app.shiftScheduleForward()" title="Shift today's workout forward by 1 day without breaking your rotation">
             ⏭️ Roll Forward 1 Day
           </button>
-          <button class="btn-mode-toggle btn-ics-export" onclick="app.exportCalendarICS()" title="Export upcoming workout rotation to Apple/Google/Outlook Calendar">
-            📅 Add to Calendar (.ics)
+          <button class="btn-mode-toggle btn-ics-export" onclick="app.exportCalendarICS()" title="Export upcoming workout rotation with Lock-Screen Alarms (.ics)">
+            📅 Lock-Screen Calendar (.ics)
           </button>
+        </div>
+      </div>
+
+      <!-- Pre-Workout Readiness, Accountability Alarm Time & Daily Hypertrophy Nutrition Bar -->
+      <div class="readiness-nutrition-bar">
+        <div class="rn-col">
+          <div class="rn-label">⚡ 10-Sec Readiness Check-In (Autoregulates Today's RPE &amp; Load):</div>
+          <div class="readiness-pills">
+            <button class="btn-readiness ${readiness === "optimal" ? "active-opt" : ""}" onclick="app.setReadinessLevel('optimal')">
+              🟢 100% Optimal
+            </button>
+            <button class="btn-readiness ${readiness === "moderate" ? "active-mod" : ""}" onclick="app.setReadinessLevel('moderate')">
+              🟡 Moderate Fatigue (-0.5 RPE)
+            </button>
+            <button class="btn-readiness ${readiness === "low" ? "active-low" : ""}" onclick="app.setReadinessLevel('low')">
+              🔴 Low Sleep / Sore (-1 RPE &amp; -5% Load)
+            </button>
+          </div>
+        </div>
+
+        <div class="rn-col">
+          <div class="rn-label">🥩 Daily Hypertrophy Recovery &amp; Bodyweight (6ft • ${this.state.profile.weight || 180} lbs):</div>
+          <div class="nutrition-habits-row">
+            <label class="habit-chip ${todayNutr.protein ? "chip-done" : ""}">
+              <input type="checkbox" ${todayNutr.protein ? "checked" : ""} onchange="app.toggleNutritionHabit('protein', this.checked)">
+              🥩 180g+ Protein
+            </label>
+            <label class="habit-chip ${todayNutr.creatine ? "chip-done" : ""}">
+              <input type="checkbox" ${todayNutr.creatine ? "checked" : ""} onchange="app.toggleNutritionHabit('creatine', this.checked)">
+              ⚡ 5g Creatine
+            </label>
+            <label class="habit-chip ${todayNutr.hydration ? "chip-done" : ""}">
+              <input type="checkbox" ${todayNutr.hydration ? "checked" : ""} onchange="app.toggleNutritionHabit('hydration', this.checked)">
+              💧 3L+ Hydration
+            </label>
+            <div class="bw-quick-log">
+              <input type="number" step="0.2" id="quickBwInput" class="bw-input" value="${this.state.profile.weight || 180}" placeholder="lbs">
+              <button type="button" class="btn-bw-save" onclick="app.logBodyweightEntry()">⚖️ Log BW</button>
+            </div>
+            <div class="reminder-time-box" title="Preferred time for .ics Lock-Screen Alarms">
+              <span>🔔 Alarm:</span>
+              <select class="reminder-time-select" onchange="app.setPreferredReminderTime(this.value)">
+                <option value="06:00" ${prefTime === "06:00" ? "selected" : ""}>6:00 AM</option>
+                <option value="12:00" ${prefTime === "12:00" ? "selected" : ""}>12:00 PM</option>
+                <option value="17:00" ${prefTime === "17:00" ? "selected" : ""}>5:00 PM</option>
+                <option value="18:30" ${prefTime === "18:30" ? "selected" : ""}>6:30 PM</option>
+              </select>
+            </div>
+          </div>
         </div>
       </div>
     `;
@@ -668,11 +854,15 @@ class FitnessApp {
       const exDef = EXERCISE_DATABASE[effectiveExId] || EXERCISE_DATABASE[originalExId];
       if (!exDef) return;
 
+      // Apply Readiness Autoregulation to target RPE
+      const adjustedTargetRPE = Math.max(6.5, Math.round((exItem.targetRPE + rpeOffset) * 2) / 2);
+
       // Look up most recent logged session across ALL workoutHistory in localStorage + baseline fallback
       const lastLog = this.getLastLoggedExerciseData(effectiveExId);
       const baselineData = this.state.baselines[effectiveExId];
-      const autoTarget = calculateSessionTargetFromHistory(lastLog, exItem, effectiveExId, baselineData);
-      const targetWeight = autoTarget.targetWeight;
+      const autoTarget = calculateSessionTargetFromHistory(lastLog, Object.assign({}, exItem, { targetRPE: adjustedTargetRPE }), effectiveExId, baselineData);
+      const rawTargetWeight = autoTarget.targetWeight;
+      const targetWeight = rawTargetWeight ? Math.max(5, Math.round((rawTargetWeight * loadMultiplier) / 2.5) * 2.5) : "";
       const targetReps = autoTarget.targetReps;
 
       // Determine Superset Pairing if Express Mode or Travel Mode is active
@@ -693,7 +883,7 @@ class FitnessApp {
       const lastSessionLineHtml = lastLog ? `
         <div class="last-session-ref-line">
           <span class="last-ref-pill">🕒 Last (${lastLog.source === "history" ? lastLog.date : "Baseline"}): <strong>${lastLog.weight} lbs × ${lastLog.reps} @ RPE ${lastLog.rpe}</strong></span>
-          <span class="last-ref-reason">${autoTarget.reason}</span>
+          <span class="last-ref-reason">${autoTarget.reason}${readiness !== "optimal" ? ` (Readiness: ${readiness.toUpperCase()})` : ""}</span>
         </div>
       ` : `
         <div class="last-session-ref-line">
@@ -706,7 +896,7 @@ class FitnessApp {
         e1rmDisplay = `
           <div class="calc-target-badge">
             <span class="badge-icon">🎯</span>
-            <span>Optimal Target: <strong>${targetWeight} lbs × ${targetReps} reps</strong> (Prescribed: ${exItem.reps} @ RPE ${exItem.targetRPE})</span>
+            <span>Optimal Target: <strong>${targetWeight} lbs × ${targetReps} reps</strong> (Prescribed: ${exItem.reps} @ RPE ${adjustedTargetRPE})</span>
             <small class="e1rm-ref">E1RM: ${autoTarget.e1rm} lbs</small>
           </div>
         `;
@@ -731,7 +921,7 @@ class FitnessApp {
       let progressionHtml = "";
       if (completedSets.length > 0) {
         const bestSet = completedSets.reduce((prev, curr) => (parseFloat(curr.weight) > parseFloat(prev.weight) ? curr : prev), completedSets[0]);
-        const prog = getNextWeekProgression(bestSet.weight, bestSet.reps, bestSet.rpe, parseInt(exItem.reps) || 8, exItem.targetRPE, effectiveExId);
+        const prog = getNextWeekProgression(bestSet.weight, bestSet.reps, bestSet.rpe, parseInt(exItem.reps) || 8, adjustedTargetRPE, effectiveExId);
         if (prog) {
           progressionHtml = `
             <div class="progression-feedback-card ${prog.status}">
@@ -753,10 +943,10 @@ class FitnessApp {
         const isStrengthTopSetRow = (hasTopSetOnCard && s === 1);
         const defaultRowWeight = isStrengthTopSetRow ? (topSetWeight || targetWeight) : (targetWeight || (lastLog ? lastLog.weight : ""));
         const defaultRowReps = isStrengthTopSetRow ? 4 : (targetReps || parseInt(exItem.reps) || 8);
-        const defaultRowRpe = isStrengthTopSetRow ? 8.0 : exItem.targetRPE;
+        const defaultRowRpe = isStrengthTopSetRow ? 8.0 : adjustedTargetRPE;
         const rowPrescLabel = isStrengthTopSetRow
           ? `<span class="topset-pill">🔥 Top Set: 3-5 @ RPE 8</span>`
-          : `${exItem.reps} reps @ RPE ${exItem.targetRPE}`;
+          : `${exItem.reps} reps @ RPE ${adjustedTargetRPE}`;
 
         const savedSet = this.state.currentSession.setsData[setKey] || {
           weight: defaultRowWeight,
@@ -770,6 +960,7 @@ class FitnessApp {
             <td class="col-setnum">
               <span class="set-label-desktop">${isStrengthTopSetRow ? "Top 1" : `Set ${s}`}</span>
               <span class="set-label-mobile">${isStrengthTopSetRow ? "T1" : `S${s}`}</span>
+              ${savedSet.isPR ? `<span class="pr-row-badge" title="New Personal Record!">🏆 PR</span>` : ""}
             </td>
             <td class="col-target">${rowPrescLabel}</td>
             <td class="col-input col-weight">
@@ -801,8 +992,8 @@ class FitnessApp {
             <td class="col-action">
               <button class="set-check-btn ${savedSet.completed ? "btn-checked" : ""}" 
                 onclick="app.toggleSetComplete('${setKey}', '${effectiveExId}', ${effectiveRest})">
-                <span class="btn-text-desktop">${savedSet.completed ? "✓ Done" : "Log &amp; Rest"}</span>
-                <span class="btn-text-mobile">${savedSet.completed ? "✓" : "Log"}</span>
+                <span class="btn-text-desktop">${savedSet.completed ? (savedSet.isPR ? "🏆 PR!" : "✓ Done") : "Log &amp; Rest"}</span>
+                <span class="btn-text-mobile">${savedSet.completed ? (savedSet.isPR ? "🏆" : "✓") : "Log"}</span>
               </button>
             </td>
           </tr>
@@ -1029,11 +1220,75 @@ class FitnessApp {
     }
   }
 
-  // Export upcoming rolling workouts to a phone/desktop calendar (.ics) file
+  setReadinessLevel(level) {
+    this.state.readinessLevel = level;
+    this.saveState();
+    this.renderCurrentTabContent();
+    if (level === "optimal") {
+      this.showToast("🟢 100% Optimal Readiness — Standard prescribed RPE & target loads active.", "success");
+    } else if (level === "moderate") {
+      this.showToast("🟡 Moderate Fatigue — Autoregulated target RPE adjusted by -0.5 for today.", "info");
+    } else {
+      this.showToast("🔴 Low Sleep / Sore — Auto-deloaded target RPE (-1.0) & working weights (-5%) for safe recovery.", "info");
+    }
+  }
+
+  toggleNutritionHabit(habitKey, checked) {
+    const todayIso = new Date().toISOString().split("T")[0];
+    if (!this.state.nutritionHabits) this.state.nutritionHabits = {};
+    if (!this.state.nutritionHabits[todayIso]) {
+      this.state.nutritionHabits[todayIso] = { protein: false, creatine: false, hydration: false };
+    }
+    this.state.nutritionHabits[todayIso][habitKey] = checked;
+    this.saveState();
+    this.renderCurrentTabContent();
+    if (checked) {
+      timerManager.triggerHaptic(25);
+      const labels = {
+        protein: "🥩 180g+ Protein goal hit for today!",
+        creatine: "⚡ 5g Creatine Monohydrate logged!",
+        hydration: "💧 3L+ Hydration & Electrolytes logged!"
+      };
+      this.showToast(labels[habitKey] || "Daily recovery habit logged!", "success");
+    }
+  }
+
+  logBodyweightEntry() {
+    const input = document.getElementById("quickBwInput");
+    const val = parseFloat(input ? input.value : 0);
+    if (!val || val < 80 || val > 400) {
+      this.showToast("Please enter a valid bodyweight (lbs).", "info");
+      return;
+    }
+    const todayIso = new Date().toISOString().split("T")[0];
+    this.state.profile.weight = val;
+    if (!Array.isArray(this.state.bodyweightHistory)) {
+      this.state.bodyweightHistory = [];
+    }
+    const existingIdx = this.state.bodyweightHistory.findIndex(b => b.date === todayIso);
+    if (existingIdx >= 0) {
+      this.state.bodyweightHistory[existingIdx].weight = val;
+    } else {
+      this.state.bodyweightHistory.push({ date: todayIso, weight: val });
+    }
+    this.saveState();
+    this.renderApp();
+    this.showToast(`⚖️ Bodyweight logged: ${val} lbs (${todayIso})`, "success");
+  }
+
+  setPreferredReminderTime(timeVal) {
+    this.state.preferredReminderTime = timeVal || "17:00";
+    this.saveState();
+    this.showToast(`🔔 Workout reminder time set to ${this.state.preferredReminderTime}. Click 'Lock-Screen Calendar (.ics)' to sync to phone.`, "info");
+  }
+
+  // Export upcoming rolling workouts to a phone/desktop calendar (.ics) file with Lock-Screen Alarms (VALARM)
   exportCalendarICS() {
     const currentPhase = PERIODIZATION_SCHEDULE[this.state.currentPhaseId] || PERIODIZATION_SCHEDULE.baseline;
     const workouts = this.state.travelMode ? TRAVEL_BUSY_WORKOUTS : currentPhase.workouts;
     const startDayIdx = (this.state.travelMode ? (this.state.travelDay || 1) : (this.state.currentDay || 1)) - 1;
+    const prefTime = this.state.preferredReminderTime || "17:00";
+    const [prefHour, prefMin] = prefTime.split(":").map(n => parseInt(n, 10) || 0);
 
     const formatICSDate = (dateObj) => {
       return dateObj.toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
@@ -1054,7 +1309,7 @@ class FitnessApp {
       const w = workouts[wIdx];
       const startDt = new Date();
       startDt.setDate(startDt.getDate() + dayOffsets[i]);
-      startDt.setHours(17, 0, 0, 0); // Default 5:00 PM workout slot
+      startDt.setHours(prefHour || 17, prefMin || 0, 0, 0);
       const endDt = new Date(startDt.getTime() + (this.state.expressMode || this.state.travelMode ? 45 : 60) * 60000);
 
       const exSummaryList = w.exercises.map(ex => {
@@ -1072,7 +1327,18 @@ class FitnessApp {
         `DTSTART:${formatICSDate(startDt)}`,
         `DTEND:${formatICSDate(endDt)}`,
         `SUMMARY:🏋️ ApexFit: ${w.name}`,
-        `DESCRIPTION:Focus: ${w.focus}\\n\\nPrescribed Movements:\\n${exSummaryList}`,
+        `URL:https://taitp1.github.io/Fitness-2/`,
+        `DESCRIPTION:Focus: ${w.focus}\\nApp Link: https://taitp1.github.io/Fitness-2/\\n\\nPrescribed Movements:\\n${exSummaryList}`,
+        "BEGIN:VALARM",
+        "TRIGGER:-PT120M",
+        "ACTION:DISPLAY",
+        `DESCRIPTION:⚡ ApexFit Accountability Heads-Up: ${w.name} in 2 hours — hydrate & fuel up!`,
+        "END:VALARM",
+        "BEGIN:VALARM",
+        "TRIGGER:-PT15M",
+        "ACTION:DISPLAY",
+        `DESCRIPTION:🏋️ Time to Train: ${w.name} starts in 15 mins! Tap event to open ApexFit.`,
+        "END:VALARM",
         "END:VEVENT"
       );
     }
@@ -1083,12 +1349,12 @@ class FitnessApp {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `apex_workout_rotation_cycle${this.state.currentWeek}.ics`;
+    a.download = `apex_workout_alarms_cycle${this.state.currentWeek}.ics`;
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
-    this.showToast("📅 Calendar (.ics) exported! Open to add sessions to your phone calendar.", "success");
+    this.showToast("📅 Calendar with 2hr & 15m Lock-Screen Alarms (.ics) exported!", "success");
   }
 
   adjustSetWeight(setKey, delta) {
@@ -1132,12 +1398,41 @@ class FitnessApp {
     this.state.currentSession.setsData[setKey].reps = r;
     this.state.currentSession.setsData[setKey].rpe = rpe;
 
-    // If completed, trigger rest timer automatically and update both lastLiftedMap & baseline
+    const exDef = EXERCISE_DATABASE[exerciseId];
+    const exName = exDef ? exDef.name : "Exercise";
+
+    // If completed, check for Personal Record (PR), trigger rest timer & update history/baseline
     if (nextState) {
-      timerManager.triggerHaptic([60, 40, 60]);
+      let achievedPR = false;
+      let prTypeLabel = "";
+
       if (w > 0 && r > 0) {
         const todayStr = new Date().toISOString().split("T")[0];
         const newE1rm = calculateE1RM(w, r, rpe);
+        const existingBaseline = this.state.baselines[exerciseId];
+        const prevBestE1rm = existingBaseline ? (parseFloat(existingBaseline.e1rm) || 0) : 0;
+        const prevBestWeight = existingBaseline ? (parseFloat(existingBaseline.weight) || 0) : 0;
+
+        if (prevBestE1rm > 0 && (newE1rm > prevBestE1rm || w > prevBestWeight)) {
+          achievedPR = true;
+          prTypeLabel = (w > prevBestWeight && newE1rm > prevBestE1rm)
+            ? "Weight & E1RM PR"
+            : (w > prevBestWeight ? "Top Weight PR" : "Estimated 1RM PR");
+
+          this.state.currentSession.setsData[setKey].isPR = true;
+          if (!Array.isArray(this.state.prHistory)) this.state.prHistory = [];
+          this.state.prHistory.unshift({
+            id: "pr_" + Date.now(),
+            date: todayStr,
+            exerciseId,
+            weight: w,
+            reps: r,
+            rpe,
+            e1rm: newE1rm,
+            type: prTypeLabel
+          });
+        }
+
         if (!this.state.lastLiftedMap) this.state.lastLiftedMap = {};
         this.state.lastLiftedMap[exerciseId] = {
           weight: w,
@@ -1147,7 +1442,6 @@ class FitnessApp {
           date: todayStr
         };
 
-        const existingBaseline = this.state.baselines[exerciseId];
         if (!existingBaseline || newE1rm >= existingBaseline.e1rm) {
           this.state.baselines[exerciseId] = {
             weight: w,
@@ -1157,13 +1451,20 @@ class FitnessApp {
             date: todayStr
           };
         }
+
+        if (achievedPR) {
+          timerManager.playBeep("pr");
+          this.showToast(`🏆 NEW ${prTypeLabel} on ${exName}: ${w} lbs × ${r} (E1RM: ${newE1rm} lbs)!`, "success");
+          this.sendLockScreenNotification("🏆 NEW PERSONAL RECORD!", `${exName}: ${w} lbs × ${r} reps (${prTypeLabel})`, "apexfit-pr");
+        } else {
+          timerManager.triggerHaptic([60, 40, 60]);
+          this.showToast(`Set logged! ${restSeconds || 90}s rest started.`, "success");
+        }
       }
 
-      const exDef = EXERCISE_DATABASE[exerciseId];
-      const exName = exDef ? exDef.name : "Exercise";
       timerManager.startRestTimer(restSeconds || 90, exName);
-      this.showToast(`Set logged! ${restSeconds || 90}s rest started.`, "success");
     } else {
+      this.state.currentSession.setsData[setKey].isPR = false;
       timerManager.triggerHaptic(30);
     }
 
@@ -1258,6 +1559,11 @@ class FitnessApp {
     }
 
     this.saveState();
+    this.sendLockScreenNotification(
+      "🏁 Workout Complete!",
+      `${currentWorkout.name} logged! Up next in rotation: Day ${this.state.currentDay}.`,
+      "apexfit-complete"
+    );
     this.showToast("Workout saved! Rolling rotation & auto-progression targets updated.", "success");
     this.switchTab("metrics");
   }
@@ -1418,7 +1724,7 @@ class FitnessApp {
             <p class="chart-sub">Missed days shift forward seamlessly without breaking your 4-day rotation.</p>
           </div>
           <button class="btn-mode-toggle btn-ics-export" onclick="app.exportCalendarICS()">
-            📅 Export Schedule (.ics)
+            📅 Export Schedule + Lock-Screen Alarms (.ics)
           </button>
         </div>
 
@@ -1438,6 +1744,42 @@ class FitnessApp {
               <span class="cal-status">${day.completed ? "✓" : (day.isToday ? "•" : "")}</span>
             </div>
           `).join("")}
+        </div>
+      </div>
+
+      <!-- Personal Records (PR) Trophy Feed & Bodyweight Log -->
+      <div class="pr-trophy-section">
+        <div class="pr-trophy-col">
+          <h3>🏆 Personal Records (PR) Trophy Feed</h3>
+          <div class="pr-pills-list">
+            ${(this.state.prHistory && this.state.prHistory.length > 0) ? this.state.prHistory.slice(0, 8).map(pr => {
+              const def = EXERCISE_DATABASE[pr.exerciseId];
+              return `
+                <div class="pr-feed-item">
+                  <span class="pr-trophy-icon">🏆</span>
+                  <div class="pr-feed-details">
+                    <strong>${def ? def.name : pr.exerciseId}: ${pr.weight} lbs × ${pr.reps}</strong>
+                    <span>${pr.type} • E1RM: ${pr.e1rm} lbs • ${pr.date}</span>
+                  </div>
+                </div>
+              `;
+            }).join("") : `<p class="text-dim">Beat a baseline weight or E1RM during your workout to earn PR trophies!</p>`}
+          </div>
+        </div>
+
+        <div class="pr-trophy-col">
+          <h3>⚖️ Bodyweight &amp; Lean Mass Trend (Target: +0.25–0.5 lb/wk)</h3>
+          <div class="pr-pills-list">
+            ${(this.state.bodyweightHistory && this.state.bodyweightHistory.length > 0) ? this.state.bodyweightHistory.slice(-6).reverse().map(bw => `
+              <div class="pr-feed-item">
+                <span class="pr-trophy-icon">⚖️</span>
+                <div class="pr-feed-details">
+                  <strong>${bw.weight} lbs</strong>
+                  <span>Logged on ${bw.date} (6ft • 31y Male)</span>
+                </div>
+              </div>
+            `).join("") : `<p class="text-dim">Log your bodyweight on Today's Workout to track lean mass gain.</p>`}
+          </div>
         </div>
       </div>
 
