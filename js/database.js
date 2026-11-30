@@ -108,7 +108,25 @@ const EXERCISE_DATABASE = {
       "Sweep hands in an arc down to thighs using purely shoulder extension.",
       "Feel intense lat contraction at thighs, stretch to ear level at top."
     ],
-    substitutes: ["lat-pulldown", "pull-ups"]
+    substitutes: ["lat-pulldown", "pull-ups", "dumbbell-row"]
+  },
+  "dumbbell-row": {
+    id: "dumbbell-row",
+    name: "Single-Arm Chest-Supported / Bench Dumbbell Row",
+    pattern: "Horizontal Pull",
+    focus: "back",
+    category: "hypertrophy",
+    primaryMuscles: ["lats", "rhomboids", "mid_traps"],
+    secondaryMuscles: ["biceps", "rear_delts", "forearms"],
+    tempo: "3-1-1-0",
+    defaultRest: 75,
+    graphicType: "row",
+    cues: [
+      "Support non-working hand on bench or incline pad for rock-solid torso stability.",
+      "Let the dumbbell protract your scapula at the bottom for a deep lat stretch.",
+      "Drive elbow back toward your hip in a J-curve arc, squeezing at the top."
+    ],
+    substitutes: ["barbell-row", "chest-supported-tbar-row", "cable-seated-row"]
   },
 
   // SHOULDERS FOCUS

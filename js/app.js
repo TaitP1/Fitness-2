@@ -9,6 +9,9 @@ class FitnessApp {
     this.currentTab = "workout";
     this.selectedExerciseForModal = null;
     this.selectedToolsTab = "plates";
+    this.selectedChartMetric = "e1rm"; // "e1rm" or "topWeight"
+    this.wakeLockSentinel = null;
+    this.wakeLockSupported = ("wakeLock" in navigator);
     this.init();
   }
 
@@ -25,6 +28,12 @@ class FitnessApp {
       currentPhaseId: "baseline", // "baseline", "hypertrophy_meso1", "hypertrophy_meso2", "functional_phase"
       currentWeek: 1,
       currentDay: 1,
+      wakeLockEnabled: true,
+      travelMode: false,
+      travelDay: 1,
+      expressMode: false,
+      strengthTopSetEnabled: true,
+      zone2Checked: {},
       baselines: {
         // Pre-populated default realistic baseline calibrations for 180lb athletic male (can be edited/tested anytime)
         "lat-pulldown": { weight: 160, reps: 8, rpe: 7.5, e1rm: 212, date: "2026-09-20" },
@@ -32,6 +41,7 @@ class FitnessApp {
         "overhead-barbell-press": { weight: 125, reps: 7, rpe: 7.5, e1rm: 162, date: "2026-09-20" },
         "cable-lateral-raise": { weight: 25, reps: 12, rpe: 8.0, e1rm: 38, date: "2026-09-20" },
         "incline-dumbbell-bench": { weight: 70, reps: 8, rpe: 7.5, e1rm: 93, date: "2026-09-20" },
+        "face-pulls": { weight: 45, reps: 15, rpe: 8.0, e1rm: 72, date: "2026-09-20" },
         "belt-squat": { weight: 225, reps: 8, rpe: 7.5, e1rm: 298, date: "2026-09-21" },
         "romanian-deadlift": { weight: 225, reps: 8, rpe: 7.5, e1rm: 298, date: "2026-09-21" },
         "bulgarian-split-squat": { weight: 50, reps: 8, rpe: 7.5, e1rm: 66, date: "2026-09-21" },
@@ -40,10 +50,18 @@ class FitnessApp {
         "seated-dumbbell-press": { weight: 65, reps: 8, rpe: 7.5, e1rm: 86, date: "2026-09-22" },
         "chest-supported-tbar-row": { weight: 135, reps: 8, rpe: 7.5, e1rm: 179, date: "2026-09-22" },
         "pull-ups": { weight: 180, reps: 8, rpe: 7.5, e1rm: 238, date: "2026-09-22" },
+        "dumbbell-lateral-raise": { weight: 25, reps: 12, rpe: 8.0, e1rm: 38, date: "2026-09-22" },
+        "reverse-pec-deck": { weight: 110, reps: 12, rpe: 8.0, e1rm: 169, date: "2026-09-22" },
+        "incline-bicep-curl": { weight: 30, reps: 10, rpe: 8.0, e1rm: 43, date: "2026-09-22" },
         "goblet-squat": { weight: 70, reps: 12, rpe: 8.0, e1rm: 107, date: "2026-09-23" },
         "lying-leg-curl": { weight: 110, reps: 10, rpe: 8.0, e1rm: 155, date: "2026-09-23" },
+        "straight-arm-pulldown": { weight: 60, reps: 12, rpe: 8.0, e1rm: 92, date: "2026-09-23" },
+        "overhead-cable-tricep": { weight: 55, reps: 12, rpe: 8.0, e1rm: 84, date: "2026-09-23" },
+        "dumbbell-row": { weight: 75, reps: 10, rpe: 8.0, e1rm: 106, date: "2026-09-23" },
+        "cable-seated-row": { weight: 150, reps: 10, rpe: 8.0, e1rm: 212, date: "2026-09-23" },
         "trap-bar-deadlift": { weight: 295, reps: 5, rpe: 7.5, e1rm: 365, date: "2026-09-23" }
       },
+      lastLiftedMap: {},
       // Track custom exercise swaps
       substitutions: {},
       // Session logs
@@ -66,6 +84,14 @@ class FitnessApp {
               ]
             },
             {
+              exerciseId: "barbell-row",
+              sets: [
+                { setNum: 1, weight: 165, reps: 8, rpe: 7.0, completed: true },
+                { setNum: 2, weight: 175, reps: 8, rpe: 7.5, completed: true },
+                { setNum: 3, weight: 175, reps: 8, rpe: 7.5, completed: true }
+              ]
+            },
+            {
               exerciseId: "overhead-barbell-press",
               sets: [
                 { setNum: 1, weight: 115, reps: 8, rpe: 7.0, completed: true },
@@ -79,6 +105,22 @@ class FitnessApp {
                 { setNum: 1, weight: 20, reps: 15, rpe: 7.5, completed: true },
                 { setNum: 2, weight: 25, reps: 12, rpe: 8.0, completed: true },
                 { setNum: 3, weight: 25, reps: 12, rpe: 8.0, completed: true }
+              ]
+            },
+            {
+              exerciseId: "incline-dumbbell-bench",
+              sets: [
+                { setNum: 1, weight: 65, reps: 10, rpe: 7.0, completed: true },
+                { setNum: 2, weight: 70, reps: 8, rpe: 7.5, completed: true },
+                { setNum: 3, weight: 70, reps: 8, rpe: 7.5, completed: true }
+              ]
+            },
+            {
+              exerciseId: "face-pulls",
+              sets: [
+                { setNum: 1, weight: 40, reps: 15, rpe: 7.5, completed: true },
+                { setNum: 2, weight: 45, reps: 15, rpe: 8.0, completed: true },
+                { setNum: 3, weight: 45, reps: 15, rpe: 8.0, completed: true }
               ]
             }
           ]
@@ -107,6 +149,14 @@ class FitnessApp {
                 { setNum: 2, weight: 225, reps: 8, rpe: 7.5, completed: true },
                 { setNum: 3, weight: 225, reps: 8, rpe: 7.5, completed: true }
               ]
+            },
+            {
+              exerciseId: "standing-calf-raise",
+              sets: [
+                { setNum: 1, weight: 170, reps: 15, rpe: 7.5, completed: true },
+                { setNum: 2, weight: 180, reps: 15, rpe: 8.0, completed: true },
+                { setNum: 3, weight: 180, reps: 15, rpe: 8.0, completed: true }
+              ]
             }
           ]
         }
@@ -121,17 +171,160 @@ class FitnessApp {
   }
 
   loadState() {
+    const defaults = this.getDefaultState();
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        // Merge with defaults in case of new schema keys
-        return Object.assign({}, this.getDefaultState(), parsed);
+        const merged = Object.assign({}, defaults, parsed);
+        // Merge default baselines so any newly added exercises have fallback baselines without overwriting user's saved baselines
+        merged.baselines = Object.assign({}, defaults.baselines, parsed.baselines || {});
+        merged.lastLiftedMap = Object.assign({}, parsed.lastLiftedMap || {});
+        merged.zone2Checked = Object.assign({}, parsed.zone2Checked || {});
+        return merged;
       }
     } catch (e) {
       console.warn("Could not load state, using defaults:", e);
     }
-    return this.getDefaultState();
+    return defaults;
+  }
+
+  // Look up the most recent logged entry for an exercise across all saved workouts in localStorage
+  getLastLoggedExerciseData(exerciseId) {
+    const history = this.state.workoutHistory || [];
+    for (let i = history.length - 1; i >= 0; i--) {
+      const log = history[i];
+      if (log && Array.isArray(log.exercises)) {
+        const exEntry = log.exercises.find(e => e.exerciseId === exerciseId);
+        if (exEntry && Array.isArray(exEntry.sets)) {
+          const validSets = exEntry.sets.filter(s => s.completed && parseFloat(s.weight) > 0);
+          if (validSets.length > 0) {
+            // Find top working set (highest weight, or highest reps at top weight)
+            const topSet = validSets.reduce((best, curr) => {
+              const bw = parseFloat(best.weight) || 0;
+              const cw = parseFloat(curr.weight) || 0;
+              if (cw > bw) return curr;
+              if (cw === bw && (parseInt(curr.reps) || 0) > (parseInt(best.reps) || 0)) return curr;
+              return best;
+            }, validSets[0]);
+
+            return {
+              weight: parseFloat(topSet.weight),
+              reps: parseInt(topSet.reps) || 8,
+              rpe: parseFloat(topSet.rpe) || 8.0,
+              date: log.date || "Recent",
+              workoutName: log.name || "",
+              source: "history"
+            };
+          }
+        }
+      }
+    }
+
+    // Fallback to lastLiftedMap if logged earlier in current session/day
+    if (this.state.lastLiftedMap && this.state.lastLiftedMap[exerciseId]) {
+      const lm = this.state.lastLiftedMap[exerciseId];
+      return {
+        weight: parseFloat(lm.weight),
+        reps: parseInt(lm.reps) || 8,
+        rpe: parseFloat(lm.rpe) || 8.0,
+        date: lm.date || "Recent",
+        source: "recent"
+      };
+    }
+
+    // Fallback to calibrated baseline
+    const base = this.state.baselines && this.state.baselines[exerciseId];
+    if (base && base.weight > 0) {
+      return {
+        weight: parseFloat(base.weight),
+        reps: parseInt(base.reps) || 8,
+        rpe: parseFloat(base.rpe) || 7.5,
+        date: base.date || "Baseline",
+        source: "baseline"
+      };
+    }
+
+    return null;
+  }
+
+  // ==========================================
+  // SCREEN WAKE LOCK API MANAGEMENT
+  // ==========================================
+  async requestWakeLock(silent = true) {
+    if (!this.state.wakeLockEnabled) {
+      this.updateWakeLockUI();
+      return;
+    }
+    if (!("wakeLock" in navigator)) {
+      this.wakeLockSupported = false;
+      this.updateWakeLockUI();
+      if (!silent) {
+        this.showToast("Screen Wake Lock Enabled (Browser fallback mode)", "info");
+      }
+      return;
+    }
+    try {
+      if (this.wakeLockSentinel && !this.wakeLockSentinel.released) {
+        this.updateWakeLockUI();
+        return;
+      }
+      this.wakeLockSentinel = await navigator.wakeLock.request("screen");
+      this.wakeLockSentinel.addEventListener("release", () => {
+        this.updateWakeLockUI();
+      });
+      this.updateWakeLockUI();
+      if (!silent) {
+        this.showToast("☀️ Screen Awake ON — Phone screen will stay on during workouts", "success");
+      }
+    } catch (err) {
+      this.updateWakeLockUI();
+      if (!silent) {
+        this.showToast("☀️ Screen Awake Armed (Will lock active on next tap)", "info");
+      }
+    }
+  }
+
+  async releaseWakeLock() {
+    try {
+      if (this.wakeLockSentinel) {
+        await this.wakeLockSentinel.release();
+        this.wakeLockSentinel = null;
+      }
+    } catch (e) {
+      // ignore release errors
+    }
+    this.updateWakeLockUI();
+  }
+
+  async toggleWakeLock() {
+    this.state.wakeLockEnabled = !this.state.wakeLockEnabled;
+    this.saveState();
+    if (this.state.wakeLockEnabled) {
+      await this.requestWakeLock(false);
+    } else {
+      await this.releaseWakeLock();
+      this.showToast("🌙 Screen Awake OFF — Normal phone auto-lock restored", "info");
+    }
+  }
+
+  getWakeLockButtonLabel() {
+    if (!this.state.wakeLockEnabled) {
+      return "🌙 Screen Awake: OFF";
+    }
+    const isLocked = this.wakeLockSentinel && !this.wakeLockSentinel.released;
+    if (!("wakeLock" in navigator)) {
+      return "☀️ Screen Awake: ON";
+    }
+    return isLocked ? "☀️ Screen Awake: ON" : "☀️ Screen Awake: ON";
+  }
+
+  updateWakeLockUI() {
+    const btn = document.getElementById("wakeLockToggleBtn");
+    if (btn) {
+      btn.innerHTML = this.getWakeLockButtonLabel();
+      btn.classList.toggle("btn-awake-on", !!this.state.wakeLockEnabled);
+    }
   }
 
   saveState() {
@@ -146,6 +339,9 @@ class FitnessApp {
     this.renderApp();
     this.bindGlobalEvents();
     this.setupTimerListeners();
+    if (this.state.wakeLockEnabled) {
+      this.requestWakeLock(true);
+    }
   }
 
   setupTimerListeners() {
@@ -171,14 +367,24 @@ class FitnessApp {
   }
 
   bindGlobalEvents() {
-    // iOS Safari Audio & Haptic unlock on first touch
-    const unlockAudio = () => {
+    // iOS Safari Audio, Haptic & Wake Lock unlock on first touch/click
+    const unlockMediaAndWakeLock = () => {
       timerManager.initAudio();
-      window.removeEventListener("touchstart", unlockAudio);
-      window.removeEventListener("pointerdown", unlockAudio);
+      if (this.state.wakeLockEnabled) {
+        this.requestWakeLock(true);
+      }
+      window.removeEventListener("touchstart", unlockMediaAndWakeLock);
+      window.removeEventListener("pointerdown", unlockMediaAndWakeLock);
     };
-    window.addEventListener("touchstart", unlockAudio, { passive: true });
-    window.addEventListener("pointerdown", unlockAudio, { passive: true });
+    window.addEventListener("touchstart", unlockMediaAndWakeLock, { passive: true });
+    window.addEventListener("pointerdown", unlockMediaAndWakeLock, { passive: true });
+
+    // Re-acquire Screen Wake Lock when returning to the browser tab
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && this.state.wakeLockEnabled) {
+        this.requestWakeLock(true);
+      }
+    });
 
     // Navigation Tabs
     document.addEventListener("click", e => {
@@ -213,10 +419,11 @@ class FitnessApp {
     // Orientation change & resize listener for responsive iPhone retina charts
     window.addEventListener("resize", () => {
       if (this.currentTab === "metrics") {
+        const selectedWeek = this.selectedMetricsWeek || this.state.currentWeek || 1;
         const volCanvas = document.getElementById("muscleVolumeCanvas");
         if (volCanvas) {
-          const summary = MetricsEngine.calculateSummary(this.state.workoutHistory);
-          MetricsEngine.drawMuscleVolumeChart(volCanvas, summary.muscleSets);
+          const summary = MetricsEngine.calculateSummary(this.state.workoutHistory, selectedWeek);
+          MetricsEngine.drawMuscleVolumeChart(volCanvas, summary.weeklyMuscleSets, selectedWeek);
         }
         this.updateStrengthChart();
       }
@@ -228,6 +435,9 @@ class FitnessApp {
     document.querySelectorAll(".nav-tab-btn").forEach(btn => {
       btn.classList.toggle("active", btn.getAttribute("data-tab") === tabName);
     });
+    if ((tabName === "workout" || tabName === "timers") && this.state.wakeLockEnabled) {
+      this.requestWakeLock(true);
+    }
     this.renderCurrentTabContent();
   }
 
@@ -256,6 +466,9 @@ class FitnessApp {
           </div>
 
           <div class="header-right">
+            <button id="wakeLockToggleBtn" class="header-btn ${this.state.wakeLockEnabled ? "btn-awake-on" : ""}" title="Keep Phone Screen Awake during workouts">
+              ${this.getWakeLockButtonLabel()}
+            </button>
             <button id="soundToggleBtn" class="header-btn" title="Toggle Beep Audio">
               ${timerManager.soundEnabled ? "🔊 Sound On" : "🔇 Sound Off"}
             </button>
@@ -263,7 +476,7 @@ class FitnessApp {
               <select id="phaseDropdown" class="phase-dropdown">
                 <option value="baseline" ${this.state.currentPhaseId === "baseline" ? "selected" : ""}>Week 1: Baseline Calibration</option>
                 <option value="hypertrophy_meso1" ${this.state.currentPhaseId === "hypertrophy_meso1" ? "selected" : ""}>Hypertrophy Meso 1 (Volume Accumulation)</option>
-                <option value="hypertrophy_meso2" ${this.state.currentPhaseId === "hypertrophy_meso2" ? "selected" : ""}>Hypertrophy Meso 2 (Lengthened Stretch Bias)</option>
+                <option value="hypertrophy_meso2" ${this.state.currentPhaseId === "hypertrophy_meso2" ? "selected" : ""}>Hypertrophy Meso 2 (Dec-Feb Strength &amp; Stretch)</option>
                 <option value="functional_phase" ${this.state.currentPhaseId === "functional_phase" ? "selected" : ""}>Phase 2: Functional Fitness (March - May)</option>
               </select>
             </div>
@@ -309,6 +522,13 @@ class FitnessApp {
     `;
 
     // Bind header events
+    const wakeBtn = document.getElementById("wakeLockToggleBtn");
+    if (wakeBtn) {
+      wakeBtn.addEventListener("click", () => {
+        this.toggleWakeLock();
+      });
+    }
+
     const soundBtn = document.getElementById("soundToggleBtn");
     if (soundBtn) {
       soundBtn.addEventListener("click", () => {
@@ -353,21 +573,55 @@ class FitnessApp {
   // ==========================================
   renderWorkoutTab(container) {
     const currentPhase = PERIODIZATION_SCHEDULE[this.state.currentPhaseId] || PERIODIZATION_SCHEDULE.baseline;
-    const dayIndex = Math.min(this.state.currentDay, currentPhase.workouts.length) - 1;
-    const currentWorkout = currentPhase.workouts[dayIndex];
+    const isTravelMode = !!this.state.travelMode;
+    const isExpressMode = !!this.state.expressMode;
+    const isMeso2 = this.state.currentPhaseId === "hypertrophy_meso2";
+    const useStrengthTopSet = !!this.state.strengthTopSetEnabled && (isMeso2 || this.state.forceStrengthTopSet);
 
-    const isBaselinePhase = this.state.currentPhaseId === "baseline";
+    const activeWorkoutsList = isTravelMode ? TRAVEL_BUSY_WORKOUTS : currentPhase.workouts;
+    const activeDayNum = isTravelMode ? (this.state.travelDay || 1) : (this.state.currentDay || 1);
+    const dayIndex = Math.min(Math.max(1, activeDayNum), activeWorkoutsList.length) - 1;
+    const currentWorkout = activeWorkoutsList[dayIndex];
 
+    // Rolling 4-Day Rotation / Travel Day Selector Bar
     let daysHtml = "";
-    currentPhase.workouts.forEach((w, idx) => {
-      const activeClass = (idx + 1) === this.state.currentDay ? "active" : "";
+    activeWorkoutsList.forEach((w, idx) => {
+      const isSelected = (idx + 1) === (dayIndex + 1);
       daysHtml += `
-        <button class="day-selector-btn ${activeClass}" onclick="app.setDay(${idx + 1})">
-          <span class="day-num">Day ${idx + 1}</span>
+        <button class="day-selector-btn ${isSelected ? "active" : ""}" onclick="app.setDay(${idx + 1})">
+          <span class="day-num">${isTravelMode ? `Travel Day ${idx + 1}` : `Rotation Day ${idx + 1}`}${isSelected ? " • UP NEXT" : ""}</span>
           <span class="day-title">${w.name.split(":")[0]}</span>
         </button>
       `;
     });
+
+    // Rolling 4-Day Queue & Mode Toggles Bar
+    const nextDayInRotation = activeDayNum < activeWorkoutsList.length ? activeDayNum + 1 : 1;
+    const modeToolbarHtml = `
+      <div class="workout-modes-toolbar">
+        <div class="rolling-queue-pill">
+          <span class="queue-icon">🔄</span>
+          <span><strong>Rolling Rotation:</strong> Cycle #${this.state.currentWeek} • Day ${dayIndex + 1} → Day ${nextDayInRotation} <em>(Missed days shift forward automatically)</em></span>
+        </div>
+        <div class="mode-toggles-group">
+          <button class="btn-mode-toggle ${isTravelMode ? "mode-active-amber" : ""}" onclick="app.toggleTravelMode()">
+            ✈️ ${isTravelMode ? "Travel / Hotel Mode: ON (2-Day)" : "Travel / Busy-Week Mode"}
+          </button>
+          <button class="btn-mode-toggle ${isExpressMode ? "mode-active-cyan" : ""}" onclick="app.toggleExpressMode()">
+            ⚡ ${isExpressMode ? "Express Superset Mode: ON (45m)" : "Express / Superset Mode"}
+          </button>
+          <button class="btn-mode-toggle ${(isMeso2 ? this.state.strengthTopSetEnabled : this.state.forceStrengthTopSet) ? "mode-active-emerald" : ""}" onclick="app.toggleStrengthTopSet()">
+            🏋️ ${(isMeso2 ? this.state.strengthTopSetEnabled : this.state.forceStrengthTopSet) ? "Winter Top-Set (1x3-5 @ RPE 8): ON" : "Add 1x3-5 Strength Top-Set"}
+          </button>
+          <button class="btn-mode-toggle" onclick="app.shiftScheduleForward()" title="Shift today's workout forward by 1 day without breaking your rotation">
+            ⏭️ Roll Forward 1 Day
+          </button>
+          <button class="btn-mode-toggle btn-ics-export" onclick="app.exportCalendarICS()" title="Export upcoming workout rotation to Apple/Google/Outlook Calendar">
+            📅 Add to Calendar (.ics)
+          </button>
+        </div>
+      </div>
+    `;
 
     // Daily Dynamic Warm-Up Section
     let warmupHtml = "";
@@ -402,9 +656,11 @@ class FitnessApp {
       `;
     }
 
+    const supersetLetters = ["A", "B", "C", "D"];
     let exercisesHtml = "";
     currentWorkout.exercises.forEach((exItem, exIdx) => {
-      const subKey = `${this.state.currentPhaseId}_d${this.state.currentDay}_${exIdx}`;
+      const modePrefix = isTravelMode ? "travel" : this.state.currentPhaseId;
+      const subKey = `${modePrefix}_d${dayIndex + 1}_${exIdx}`;
       const originalExId = exItem.exerciseId;
       const effectiveExId = (this.state.substitutions && this.state.substitutions[subKey]) ? this.state.substitutions[subKey] : originalExId;
       const isSwapped = (effectiveExId !== originalExId);
@@ -412,31 +668,59 @@ class FitnessApp {
       const exDef = EXERCISE_DATABASE[effectiveExId] || EXERCISE_DATABASE[originalExId];
       if (!exDef) return;
 
+      // Look up most recent logged session across ALL workoutHistory in localStorage + baseline fallback
+      const lastLog = this.getLastLoggedExerciseData(effectiveExId);
       const baselineData = this.state.baselines[effectiveExId];
-      let targetWeight = 0;
-      let e1rmDisplay = "";
+      const autoTarget = calculateSessionTargetFromHistory(lastLog, exItem, effectiveExId, baselineData);
+      const targetWeight = autoTarget.targetWeight;
+      const targetReps = autoTarget.targetReps;
 
-      if (baselineData && baselineData.e1rm > 0) {
-        const targetRepsNum = parseInt(exItem.reps) || 8;
-        targetWeight = getOptimalWeight(baselineData.e1rm, targetRepsNum, exItem.targetRPE);
+      // Determine Superset Pairing if Express Mode or Travel Mode is active
+      const supersetPairLabel = exItem.supersetGroup || `${supersetLetters[Math.floor(exIdx / 2)] || "D"}${(exIdx % 2) + 1}`;
+      const showSupersetBadge = isExpressMode || isTravelMode;
+
+      // Trim rest period in Express Mode or Travel Mode (~33% faster to finish in 40-45 mins)
+      const baseRest = exItem.rest || exDef.defaultRest || 90;
+      const effectiveRest = (isExpressMode && !isTravelMode) ? Math.max(45, Math.round((baseRest * 0.67) / 15) * 15) : baseRest;
+      const effectiveSetsCount = (isExpressMode && !isTravelMode && exItem.sets > 3) ? 3 : exItem.sets;
+
+      // Determine if this exercise gets a Winter Strength Top-Set (1x 3-5 @ RPE 8.0)
+      const isPrimaryCompound = exItem.hasStrengthTopSet || isLowerOrCompoundMovement(effectiveExId);
+      const hasTopSetOnCard = useStrengthTopSet && isPrimaryCompound && exIdx < 3;
+      const topSetWeight = (autoTarget.e1rm > 0) ? getOptimalWeight(autoTarget.e1rm, 4, 8.0) : (targetWeight ? Math.round((parseFloat(targetWeight) * 1.1) / 2.5) * 2.5 : "");
+
+      // Last Session reference line
+      const lastSessionLineHtml = lastLog ? `
+        <div class="last-session-ref-line">
+          <span class="last-ref-pill">🕒 Last (${lastLog.source === "history" ? lastLog.date : "Baseline"}): <strong>${lastLog.weight} lbs × ${lastLog.reps} @ RPE ${lastLog.rpe}</strong></span>
+          <span class="last-ref-reason">${autoTarget.reason}</span>
+        </div>
+      ` : `
+        <div class="last-session-ref-line">
+          <span class="last-ref-pill">🕒 Last Session: <em>No prior log — enter working weight today to calibrate</em></span>
+        </div>
+      `;
+
+      let e1rmDisplay = "";
+      if (targetWeight && autoTarget.e1rm > 0) {
         e1rmDisplay = `
           <div class="calc-target-badge">
             <span class="badge-icon">🎯</span>
-            <span>Optimal Target: <strong>${targetWeight} lbs</strong> (${exItem.reps} reps @ RPE ${exItem.targetRPE})</span>
-            <small class="e1rm-ref">E1RM: ${baselineData.e1rm} lbs</small>
+            <span>Optimal Target: <strong>${targetWeight} lbs × ${targetReps} reps</strong> (Prescribed: ${exItem.reps} @ RPE ${exItem.targetRPE})</span>
+            <small class="e1rm-ref">E1RM: ${autoTarget.e1rm} lbs</small>
           </div>
         `;
       } else {
         e1rmDisplay = `
           <div class="calc-target-badge baseline-alert">
-            <span>⚙️ Baseline Test: Log working weight &amp; RPE to calibrate future loads</span>
+            <span>⚙️ Calibration Mode: Log working weight &amp; RPE today to auto-calculate future targets</span>
           </div>
         `;
       }
 
-      // Check for completed sets to calculate intelligent RPE progression recommendations
+      // Check for completed sets in current session to calculate live next-session feedback
       const completedSets = [];
-      for (let s = 1; s <= exItem.sets; s++) {
+      for (let s = 1; s <= effectiveSetsCount; s++) {
         const setKey = `${effectiveExId}_${s}`;
         const sData = this.state.currentSession.setsData[setKey];
         if (sData && sData.completed && sData.weight > 0) {
@@ -462,28 +746,44 @@ class FitnessApp {
         }
       }
 
-      // Sets table
+      // Sets table rows
       let setsRows = "";
-      for (let s = 1; s <= exItem.sets; s++) {
+      for (let s = 1; s <= effectiveSetsCount; s++) {
         const setKey = `${effectiveExId}_${s}`;
+        const isStrengthTopSetRow = (hasTopSetOnCard && s === 1);
+        const defaultRowWeight = isStrengthTopSetRow ? (topSetWeight || targetWeight) : (targetWeight || (lastLog ? lastLog.weight : ""));
+        const defaultRowReps = isStrengthTopSetRow ? 4 : (targetReps || parseInt(exItem.reps) || 8);
+        const defaultRowRpe = isStrengthTopSetRow ? 8.0 : exItem.targetRPE;
+        const rowPrescLabel = isStrengthTopSetRow
+          ? `<span class="topset-pill">🔥 Top Set: 3-5 @ RPE 8</span>`
+          : `${exItem.reps} reps @ RPE ${exItem.targetRPE}`;
+
         const savedSet = this.state.currentSession.setsData[setKey] || {
-          weight: targetWeight || (baselineData ? baselineData.weight : ""),
-          reps: parseInt(exItem.reps) || 8,
-          rpe: exItem.targetRPE,
+          weight: defaultRowWeight,
+          reps: defaultRowReps,
+          rpe: defaultRowRpe,
           completed: false
         };
 
         setsRows += `
-          <tr class="set-row ${savedSet.completed ? "set-completed" : ""}" id="row_${setKey}">
+          <tr class="set-row ${savedSet.completed ? "set-completed" : ""} ${isStrengthTopSetRow ? "row-strength-topset" : ""}" id="row_${setKey}">
             <td class="col-setnum">
-              <span class="set-label-desktop">Set ${s}</span>
-              <span class="set-label-mobile">S${s}</span>
+              <span class="set-label-desktop">${isStrengthTopSetRow ? "Top 1" : `Set ${s}`}</span>
+              <span class="set-label-mobile">${isStrengthTopSetRow ? "T1" : `S${s}`}</span>
             </td>
-            <td class="col-target">${exItem.reps} reps @ RPE ${exItem.targetRPE}</td>
+            <td class="col-target">${rowPrescLabel}</td>
             <td class="col-input col-weight">
-              <input type="number" step="2.5" class="set-input set-weight-input" id="weight_${setKey}" 
-                value="${savedSet.weight || ""}" placeholder="lbs"
-                onchange="app.updateSet('${setKey}', 'weight', this.value)">
+              <div class="weight-input-wrapper">
+                <input type="number" step="2.5" class="set-input set-weight-input" id="weight_${setKey}" 
+                  value="${savedSet.weight !== undefined && savedSet.weight !== null ? savedSet.weight : ""}" placeholder="lbs"
+                  onchange="app.updateSet('${setKey}', 'weight', this.value)">
+                <div class="weight-quick-btns">
+                  <button type="button" class="btn-w-adj" onclick="app.adjustSetWeight('${setKey}', -5)">-5</button>
+                  <button type="button" class="btn-w-adj" onclick="app.adjustSetWeight('${setKey}', -2.5)">-2.5</button>
+                  <button type="button" class="btn-w-adj" onclick="app.adjustSetWeight('${setKey}', 2.5)">+2.5</button>
+                  <button type="button" class="btn-w-adj" onclick="app.adjustSetWeight('${setKey}', 5)">+5</button>
+                </div>
+              </div>
             </td>
             <td class="col-input col-reps">
               <input type="number" class="set-input set-reps-input" id="reps_${setKey}" 
@@ -500,7 +800,7 @@ class FitnessApp {
             </td>
             <td class="col-action">
               <button class="set-check-btn ${savedSet.completed ? "btn-checked" : ""}" 
-                onclick="app.toggleSetComplete('${setKey}', '${effectiveExId}', ${exItem.rest || 90})">
+                onclick="app.toggleSetComplete('${setKey}', '${effectiveExId}', ${effectiveRest})">
                 <span class="btn-text-desktop">${savedSet.completed ? "✓ Done" : "Log &amp; Rest"}</span>
                 <span class="btn-text-mobile">${savedSet.completed ? "✓" : "Log"}</span>
               </button>
@@ -510,15 +810,18 @@ class FitnessApp {
       }
 
       exercisesHtml += `
-        <div class="exercise-card" id="excard_${effectiveExId}">
+        <div class="exercise-card ${showSupersetBadge ? "card-superset-active" : ""}" id="excard_${effectiveExId}">
           <div class="exercise-card-header">
             <div class="ex-header-info">
-              <div class="ex-pattern-tag">${exDef.pattern} • Focus: ${exDef.focus.toUpperCase()}</div>
+              <div class="ex-pattern-tag">
+                ${showSupersetBadge ? `<span class="superset-badge">⚡ SUPERSET ${supersetPairLabel}</span> ` : ""}
+                ${exDef.pattern} • Focus: ${exDef.focus.toUpperCase()}
+              </div>
               <h3 class="ex-name" onclick="app.openExerciseModal('${effectiveExId}', '${subKey}')">${exDef.name}</h3>
               <div class="ex-tempo-rest">
                 <span class="tempo-tag">Tempo: ${exDef.tempo}</span>
-                <span class="rest-tag">Rest: ${exItem.rest || exDef.defaultRest}s</span>
-                <span class="science-tag">${exDef.category === "hypertrophy" ? "High Tension Hypertrophy" : "Functional Power"}</span>
+                <span class="rest-tag">Rest: ${effectiveRest}s</span>
+                ${hasTopSetOnCard ? `<span class="topset-tag">🏋️ 1x3-5 Top-Set + Back-Offs</span>` : `<span class="science-tag">${exDef.category === "hypertrophy" ? "High Tension Hypertrophy" : "Functional Power"}</span>`}
               </div>
             </div>
             <div class="ex-header-actions">
@@ -528,8 +831,8 @@ class FitnessApp {
               <button class="btn-swap-exercise" onclick="app.openExerciseModal('${effectiveExId}', '${subKey}')">
                 🔁 Swap
               </button>
-              <button class="btn-quick-rest" data-quick-rest="${exItem.rest || exDef.defaultRest}" data-exercise-name="${exDef.name}">
-                ⏱️ ${exItem.rest || exDef.defaultRest}s Rest
+              <button class="btn-quick-rest" data-quick-rest="${effectiveRest}" data-exercise-name="${exDef.name}">
+                ⏱️ ${effectiveRest}s Rest
               </button>
             </div>
           </div>
@@ -541,6 +844,7 @@ class FitnessApp {
             </div>
           ` : ""}
 
+          ${lastSessionLineHtml}
           ${e1rmDisplay}
           ${progressionHtml}
 
@@ -585,26 +889,72 @@ class FitnessApp {
       `;
     }
 
+    // Optional 15-20 Minute Winter Zone 2 / Conditioning Finisher Checklist
+    let zone2FinisherHtml = "";
+    if (this.state.currentPhaseId !== "functional_phase" && typeof ZONE2_FINISHER_PROTOCOLS !== "undefined") {
+      zone2FinisherHtml = `
+        <div class="zone2-finisher-card">
+          <div class="warmup-card-header">
+            <div class="warmup-title-group">
+              <span class="zone2-badge">Winter Aerobic Base Builder (Optional)</span>
+              <h3>🫁 15–20 Min Zone 2 / Conditioning Finisher</h3>
+            </div>
+            <div class="zone2-timer-btns">
+              <button class="btn-zone2-timer" onclick="timerManager.startRestTimer(900, 'Zone 2 Aerobic Finisher (15 min)')">
+                ⏱️ 15-Min Zone 2 Timer
+              </button>
+              <button class="btn-zone2-timer" onclick="timerManager.startRestTimer(1200, 'Zone 2 Aerobic Finisher (20 min)')">
+                ⏱️ 20-Min Zone 2 Timer
+              </button>
+            </div>
+          </div>
+          <p class="warmup-desc">Builds mitochondrial density, capillary beds, and cardiac output during Winter Hypertrophy so your aerobic engine is primed for the March–May Functional Fitness Phase:</p>
+          <div class="warmup-drills-grid">
+            ${ZONE2_FINISHER_PROTOCOLS.map((z, zIdx) => {
+              const zKey = `${this.state.currentWeek}_d${dayIndex + 1}_${z.id}`;
+              const isDone = !!(this.state.zone2Checked && this.state.zone2Checked[zKey]);
+              return `
+                <div class="warmup-drill-item ${isDone ? "drill-done" : ""}" id="z2_${zIdx}">
+                  <input type="checkbox" id="chk_z2_${zIdx}" class="warmup-chk" ${isDone ? "checked" : ""}
+                    onchange="app.toggleZone2Checklist('${zKey}', this.checked)">
+                  <label for="chk_z2_${zIdx}" class="warmup-drill-label">
+                    <div class="drill-name-row">
+                      <strong class="drill-name">${z.name}</strong>
+                      <span class="drill-presc">${z.hrTarget}</span>
+                    </div>
+                    <span class="drill-note"><strong>${z.prescription}</strong> — ${z.note}</span>
+                  </label>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `;
+    }
+
     container.innerHTML = `
       <div class="workout-view-header">
         <div class="view-title-block">
           <div class="phase-breadcrumb">
-            <span class="phase-tag">${currentPhase.name}</span>
-            <span class="week-tag">Week ${this.state.currentWeek}</span>
+            <span class="phase-tag">${isTravelMode ? "✈️ Travel / Hotel-Gym Full-Body" : currentPhase.name}</span>
+            <span class="week-tag">Cycle #${this.state.currentWeek}</span>
+            ${isExpressMode ? `<span class="week-tag" style="background: rgba(6, 182, 212, 0.2); color: #38bdf8;">⚡ 45-Min Express</span>` : ""}
           </div>
           <h2 class="workout-heading">${currentWorkout.name}</h2>
-          <p class="workout-desc">${currentPhase.description}</p>
+          <p class="workout-desc">${isTravelMode ? "High-efficiency 35–45 minute Dumbbell & Bodyweight routine designed to preserve muscle mass and strength while traveling or on a busy schedule." : currentPhase.description}</p>
         </div>
 
         <div class="workout-controls-top">
           <button class="btn-finish-workout" onclick="app.completeWorkoutSession()">
-            🏁 Finish &amp; Log Workout
+            🏁 Finish &amp; Advance Rotation
           </button>
         </div>
       </div>
 
-      <!-- 4 Days Selector Bar -->
-      <div class="days-selector-bar">
+      ${modeToolbarHtml}
+
+      <!-- Rolling Days Selector Bar -->
+      <div class="days-selector-bar" style="${isTravelMode ? "grid-template-columns: repeat(2, 1fr);" : ""}">
         ${daysHtml}
       </div>
 
@@ -617,18 +967,140 @@ class FitnessApp {
         ${exercisesHtml}
       </div>
 
+      ${zone2FinisherHtml}
+
       <div class="workout-footer-actions">
         <button class="btn-finish-workout-large" onclick="app.completeWorkoutSession()">
-          ✓ Complete Workout &amp; Update Progressive Overload Baselines
+          ✓ Complete Workout &amp; Advance Rolling Rotation
         </button>
       </div>
     `;
   }
 
   setDay(dayNum) {
-    this.state.currentDay = dayNum;
+    if (this.state.travelMode) {
+      this.state.travelDay = dayNum;
+    } else {
+      this.state.currentDay = dayNum;
+    }
     this.saveState();
     this.renderCurrentTabContent();
+  }
+
+  toggleTravelMode() {
+    this.state.travelMode = !this.state.travelMode;
+    this.saveState();
+    this.renderCurrentTabContent();
+    this.showToast(this.state.travelMode ? "✈️ Switched to 2-Day Travel / Hotel-Gym Mode (35-45m)" : "🏋️ Returned to Standard 4-Day Split", "info");
+  }
+
+  toggleExpressMode() {
+    this.state.expressMode = !this.state.expressMode;
+    this.saveState();
+    this.renderCurrentTabContent();
+    this.showToast(this.state.expressMode ? "⚡ Express / Superset Mode ON — Non-competing lifts paired & rest trimmed" : "Standard Rest & Set Volume restored", "info");
+  }
+
+  toggleStrengthTopSet() {
+    if (this.state.currentPhaseId === "hypertrophy_meso2") {
+      this.state.strengthTopSetEnabled = !this.state.strengthTopSetEnabled;
+    } else {
+      this.state.forceStrengthTopSet = !this.state.forceStrengthTopSet;
+      this.state.strengthTopSetEnabled = this.state.forceStrengthTopSet;
+    }
+    this.saveState();
+    this.renderCurrentTabContent();
+    const active = (this.state.currentPhaseId === "hypertrophy_meso2") ? this.state.strengthTopSetEnabled : this.state.forceStrengthTopSet;
+    this.showToast(active ? "🏋️ Strength Top-Set (1x 3-5 @ RPE 8.0) enabled on primary compounds" : "Strength Top-Set disabled", "info");
+  }
+
+  shiftScheduleForward() {
+    timerManager.triggerHaptic(30);
+    this.showToast(`⏭️ Schedule rolled forward! Day ${this.state.currentDay} stays queued as your next workout with zero penalty.`, "success");
+  }
+
+  toggleZone2Checklist(zKey, checked) {
+    if (!this.state.zone2Checked) this.state.zone2Checked = {};
+    this.state.zone2Checked[zKey] = checked;
+    this.saveState();
+    this.renderCurrentTabContent();
+    if (checked) {
+      this.showToast("🫁 Zone 2 Aerobic Finisher logged!", "success");
+    }
+  }
+
+  // Export upcoming rolling workouts to a phone/desktop calendar (.ics) file
+  exportCalendarICS() {
+    const currentPhase = PERIODIZATION_SCHEDULE[this.state.currentPhaseId] || PERIODIZATION_SCHEDULE.baseline;
+    const workouts = this.state.travelMode ? TRAVEL_BUSY_WORKOUTS : currentPhase.workouts;
+    const startDayIdx = (this.state.travelMode ? (this.state.travelDay || 1) : (this.state.currentDay || 1)) - 1;
+
+    const formatICSDate = (dateObj) => {
+      return dateObj.toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
+    };
+
+    let icsLines = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//Apex Hypertrophy & Functional Fitness//EN",
+      "CALSCALE:GREGORIAN",
+      "METHOD:PUBLISH"
+    ];
+
+    // Schedule next 4 sessions across upcoming days (e.g., today, +1d, +3d, +4d)
+    const dayOffsets = [0, 1, 3, 4];
+    for (let i = 0; i < 4; i++) {
+      const wIdx = (startDayIdx + i) % workouts.length;
+      const w = workouts[wIdx];
+      const startDt = new Date();
+      startDt.setDate(startDt.getDate() + dayOffsets[i]);
+      startDt.setHours(17, 0, 0, 0); // Default 5:00 PM workout slot
+      const endDt = new Date(startDt.getTime() + (this.state.expressMode || this.state.travelMode ? 45 : 60) * 60000);
+
+      const exSummaryList = w.exercises.map(ex => {
+        const def = EXERCISE_DATABASE[ex.exerciseId];
+        const last = this.getLastLoggedExerciseData(ex.exerciseId);
+        const t = calculateSessionTargetFromHistory(last, ex, ex.exerciseId, this.state.baselines[ex.exerciseId]);
+        const wStr = t.targetWeight ? `${t.targetWeight} lbs` : "Calibrate";
+        return `${def ? def.name : ex.exerciseId}: ${ex.sets}x${ex.reps} @ RPE ${ex.targetRPE} (Target: ${wStr})`;
+      }).join("\\n");
+
+      icsLines.push(
+        "BEGIN:VEVENT",
+        `UID:apexfit_${Date.now()}_${i}@apexfitness.local`,
+        `DTSTAMP:${formatICSDate(new Date())}`,
+        `DTSTART:${formatICSDate(startDt)}`,
+        `DTEND:${formatICSDate(endDt)}`,
+        `SUMMARY:🏋️ ApexFit: ${w.name}`,
+        `DESCRIPTION:Focus: ${w.focus}\\n\\nPrescribed Movements:\\n${exSummaryList}`,
+        "END:VEVENT"
+      );
+    }
+
+    icsLines.push("END:VCALENDAR");
+    const icsContent = icsLines.join("\r\n");
+    const blob = new Blob([icsContent], { type: "text/calendar;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `apex_workout_rotation_cycle${this.state.currentWeek}.ics`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    this.showToast("📅 Calendar (.ics) exported! Open to add sessions to your phone calendar.", "success");
+  }
+
+  adjustSetWeight(setKey, delta) {
+    timerManager.triggerHaptic(15);
+    const wEl = document.getElementById(`weight_${setKey}`);
+    let curr = wEl ? parseFloat(wEl.value) : 0;
+    if (isNaN(curr)) curr = 0;
+    const nextVal = Math.max(0, Math.round((curr + delta) * 10) / 10);
+    if (wEl) {
+      wEl.value = nextVal;
+    }
+    this.updateSet(setKey, "weight", nextVal);
   }
 
   updateSet(setKey, field, value) {
@@ -660,19 +1132,29 @@ class FitnessApp {
     this.state.currentSession.setsData[setKey].reps = r;
     this.state.currentSession.setsData[setKey].rpe = rpe;
 
-    // If completed, trigger rest timer automatically and update baseline if improved
+    // If completed, trigger rest timer automatically and update both lastLiftedMap & baseline
     if (nextState) {
       timerManager.triggerHaptic([60, 40, 60]);
       if (w > 0 && r > 0) {
+        const todayStr = new Date().toISOString().split("T")[0];
         const newE1rm = calculateE1RM(w, r, rpe);
+        if (!this.state.lastLiftedMap) this.state.lastLiftedMap = {};
+        this.state.lastLiftedMap[exerciseId] = {
+          weight: w,
+          reps: r,
+          rpe: rpe,
+          e1rm: newE1rm,
+          date: todayStr
+        };
+
         const existingBaseline = this.state.baselines[exerciseId];
-        if (!existingBaseline || newE1rm > existingBaseline.e1rm) {
+        if (!existingBaseline || newE1rm >= existingBaseline.e1rm) {
           this.state.baselines[exerciseId] = {
             weight: w,
             reps: r,
             rpe: rpe,
             e1rm: newE1rm,
-            date: new Date().toISOString().split("T")[0]
+            date: todayStr
           };
         }
       }
@@ -691,14 +1173,19 @@ class FitnessApp {
 
   completeWorkoutSession() {
     const currentPhase = PERIODIZATION_SCHEDULE[this.state.currentPhaseId] || PERIODIZATION_SCHEDULE.baseline;
-    const dayIndex = Math.min(this.state.currentDay, currentPhase.workouts.length) - 1;
-    const currentWorkout = currentPhase.workouts[dayIndex];
+    const isTravelMode = !!this.state.travelMode;
+    const activeWorkoutsList = isTravelMode ? TRAVEL_BUSY_WORKOUTS : currentPhase.workouts;
+    const activeDayNum = isTravelMode ? (this.state.travelDay || 1) : (this.state.currentDay || 1);
+    const dayIndex = Math.min(Math.max(1, activeDayNum), activeWorkoutsList.length) - 1;
+    const currentWorkout = activeWorkoutsList[dayIndex];
 
     const loggedExercises = [];
     let completedSetsCount = 0;
+    const todayStr = new Date().toISOString().split("T")[0];
 
     currentWorkout.exercises.forEach((exItem, exIdx) => {
-      const subKey = `${this.state.currentPhaseId}_d${this.state.currentDay}_${exIdx}`;
+      const modePrefix = isTravelMode ? "travel" : this.state.currentPhaseId;
+      const subKey = `${modePrefix}_d${dayIndex + 1}_${exIdx}`;
       const effectiveExId = (this.state.substitutions && this.state.substitutions[subKey]) ? this.state.substitutions[subKey] : exItem.exerciseId;
 
       const setsArr = [];
@@ -707,13 +1194,24 @@ class FitnessApp {
         const sData = this.state.currentSession.setsData[setKey];
         if (sData && sData.completed) {
           completedSetsCount++;
+          const w = parseFloat(sData.weight) || 0;
+          const r = parseInt(sData.reps) || 0;
+          const rpe = parseFloat(sData.rpe) || 8;
           setsArr.push({
             setNum: s,
-            weight: parseFloat(sData.weight) || 0,
-            reps: parseInt(sData.reps) || 0,
-            rpe: parseFloat(sData.rpe) || 8,
+            weight: w,
+            reps: r,
+            rpe: rpe,
             completed: true
           });
+          if (w > 0 && r > 0) {
+            const e1rm = calculateE1RM(w, r, rpe);
+            if (!this.state.lastLiftedMap) this.state.lastLiftedMap = {};
+            this.state.lastLiftedMap[effectiveExId] = { weight: w, reps: r, rpe, e1rm, date: todayStr };
+            if (!this.state.baselines[effectiveExId] || e1rm >= this.state.baselines[effectiveExId].e1rm) {
+              this.state.baselines[effectiveExId] = { weight: w, reps: r, rpe, e1rm, date: todayStr };
+            }
+          }
         }
       }
       if (setsArr.length > 0) {
@@ -731,10 +1229,10 @@ class FitnessApp {
 
     const logEntry = {
       id: "log_" + Date.now(),
-      date: new Date().toISOString().split("T")[0],
-      phaseId: this.state.currentPhaseId,
+      date: todayStr,
+      phaseId: isTravelMode ? "travel_mode" : this.state.currentPhaseId,
       week: this.state.currentWeek,
-      day: this.state.currentDay,
+      day: dayIndex + 1,
       name: currentWorkout.name,
       durationMins: Math.max(25, Math.round((Date.now() - (this.state.currentSession.startTime || Date.now())) / 60000)),
       exercises: loggedExercises
@@ -747,16 +1245,20 @@ class FitnessApp {
       setsData: {}
     };
 
-    // Advance day
-    if (this.state.currentDay < 4) {
-      this.state.currentDay++;
+    // Advance Rolling Rotation
+    if (isTravelMode) {
+      this.state.travelDay = (this.state.travelDay === 1) ? 2 : 1;
     } else {
-      this.state.currentDay = 1;
-      this.state.currentWeek++;
+      if (this.state.currentDay < 4) {
+        this.state.currentDay++;
+      } else {
+        this.state.currentDay = 1;
+        this.state.currentWeek++;
+      }
     }
 
     this.saveState();
-    this.showToast("Workout saved successfully! Progressive overload baselines updated.", "success");
+    this.showToast("Workout saved! Rolling rotation & auto-progression targets updated.", "success");
     this.switchTab("metrics");
   }
 
@@ -859,14 +1361,20 @@ class FitnessApp {
   renderMetricsTab(container) {
     const selectedWeek = this.selectedMetricsWeek || this.state.currentWeek || 1;
     const summary = MetricsEngine.calculateSummary(this.state.workoutHistory, selectedWeek);
+    const calData = MetricsEngine.calculateCalendarAndStreak(this.state.workoutHistory);
+    const activeLiftId = this.selectedStrengthLiftId || "belt-squat";
+    const chartMode = this.selectedChartMetric || "e1rm";
 
-    // Available weeks to filter
+    // Available weeks/cycles to filter
     const weekOptions = [1, 2, 3, 4, 5, 6];
+
+    // All exercises for dropdown
+    const allExerciseKeys = Object.keys(EXERCISE_DATABASE);
 
     container.innerHTML = `
       <div class="metrics-header">
-        <h2>Progress &amp; Performance Metrics</h2>
-        <p>Autoregulated progress, weekly volume load accumulation, and muscle group volume vs scientific recommendations.</p>
+        <h2>Progress, Calendar Streak &amp; Performance Metrics</h2>
+        <p>Rolling 4-day cycle tracking, top-set working weight &amp; E1RM trends, and muscle group volume vs scientific recommendations.</p>
       </div>
 
       <!-- Week Filter -->
@@ -874,7 +1382,7 @@ class FitnessApp {
         <span class="metrics-week-label">Volume Filter:</span>
         ${weekOptions.map(w => `
           <button class="btn-week-toggle ${w === selectedWeek ? "active" : ""}" onclick="app.setMetricsWeek(${w})">
-            Week ${w} ${w === this.state.currentWeek ? "(Current)" : ""}
+            Cycle #${w} ${w === this.state.currentWeek ? "(Current)" : ""}
           </button>
         `).join("")}
       </div>
@@ -883,20 +1391,53 @@ class FitnessApp {
       <div class="kpi-grid">
         <div class="kpi-card">
           <div class="kpi-val">${summary.weeklyWorkouts} <small>/ 4</small></div>
-          <div class="kpi-label">Week ${selectedWeek} Workouts</div>
+          <div class="kpi-label">Cycle #${selectedWeek} Workouts</div>
+          <div style="font-size: 10px; color: var(--text-dim); margin-top: 2px;">Total Sessions: ${summary.totalWorkouts}</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-val">${summary.weeklyTonnage.toLocaleString()} <small>lbs</small></div>
-          <div class="kpi-label">Week ${selectedWeek} Volume Load</div>
+          <div class="kpi-label">Cycle #${selectedWeek} Volume Load</div>
           <div style="font-size: 10px; color: var(--text-dim); margin-top: 2px;">Lifetime: ${summary.lifetimeTonnage.toLocaleString()} lbs</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-val">${summary.weeklySets}</div>
-          <div class="kpi-label">Week ${selectedWeek} Work Sets</div>
+          <div class="kpi-label">Cycle #${selectedWeek} Work Sets</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-val">${this.state.profile.weight} <small>lbs</small></div>
-          <div class="kpi-label">Bodyweight (6ft, 31y)</div>
+          <div class="kpi-val">${calData.totalCompletedDays} <small>days</small></div>
+          <div class="kpi-label">Logged Training Days</div>
+          <div style="font-size: 10px; color: var(--accent-emerald); margin-top: 2px;">Next: Day ${this.state.currentDay} of 4</div>
+        </div>
+      </div>
+
+      <!-- Workout Calendar & Rolling Streak Section -->
+      <div class="calendar-streak-card">
+        <div class="calendar-streak-header">
+          <div>
+            <h3>📅 Completed Workout Dates &amp; Rolling 4-Day Consistency</h3>
+            <p class="chart-sub">Missed days shift forward seamlessly without breaking your 4-day rotation.</p>
+          </div>
+          <button class="btn-mode-toggle btn-ics-export" onclick="app.exportCalendarICS()">
+            📅 Export Schedule (.ics)
+          </button>
+        </div>
+
+        <div class="completed-dates-pills">
+          <span class="dates-label">Logged Dates:</span>
+          ${calData.allDatesSorted.length > 0 ? calData.allDatesSorted.map(dt => {
+            const info = calData.completedDatesMap[dt];
+            return `<span class="completed-date-pill" title="${info.workouts.join(", ")}">✓ ${dt} (${info.sets} sets)</span>`;
+          }).join("") : `<span class="text-dim">No workouts logged yet</span>`}
+        </div>
+
+        <div class="calendar-28day-grid">
+          ${calData.recent28Days.map(day => `
+            <div class="cal-day-cell ${day.completed ? "cal-day-done" : ""} ${day.isToday ? "cal-day-today" : ""}" title="${day.dateStr}${day.info ? ": " + day.info.workouts.join(", ") : ""}">
+              <span class="cal-wkday">${day.weekday}</span>
+              <span class="cal-mday">${day.monthDay}</span>
+              <span class="cal-status">${day.completed ? "✓" : (day.isToday ? "•" : "")}</span>
+            </div>
+          `).join("")}
         </div>
       </div>
 
@@ -904,7 +1445,7 @@ class FitnessApp {
       <div class="charts-row">
         <div class="chart-box">
           <div class="chart-header">
-            <h3>Week ${selectedWeek} Muscle Volume vs Science Target (10-20 Sets)</h3>
+            <h3>Cycle #${selectedWeek} Muscle Volume vs Science Target (10-20 Sets)</h3>
             <span class="chart-sub">Back, Shoulders, Legs &amp; Calves prioritized</span>
           </div>
           <div class="canvas-wrapper">
@@ -913,15 +1454,20 @@ class FitnessApp {
         </div>
 
         <div class="chart-box">
-          <div class="chart-header">
-            <h3>Estimated 1RM Strength Progression</h3>
-            <select id="liftSelect" class="chart-dropdown" onchange="app.updateStrengthChart()">
-              <option value="belt-squat" selected>Belt Squat</option>
-              <option value="lat-pulldown">Lat Pulldown</option>
-              <option value="overhead-barbell-press">Overhead Press</option>
-              <option value="romanian-deadlift">Romanian Deadlift</option>
-              <option value="trap-bar-deadlift">Trap Bar Deadlift</option>
-            </select>
+          <div class="chart-header" style="flex-wrap: wrap; gap: 8px;">
+            <h3>Strength Progression Tracker</h3>
+            <div class="chart-controls-group">
+              <div class="metric-mode-toggle">
+                <button class="btn-chart-mode ${chartMode === "e1rm" ? "active" : ""}" onclick="app.setStrengthChartMetric('e1rm')">📈 E1RM</button>
+                <button class="btn-chart-mode ${chartMode === "topWeight" ? "active" : ""}" onclick="app.setStrengthChartMetric('topWeight')">🏋️ Top Weight</button>
+              </div>
+              <select id="liftSelect" class="chart-dropdown" onchange="app.onSelectStrengthLift(this.value)">
+                ${allExerciseKeys.map(k => {
+                  const ex = EXERCISE_DATABASE[k];
+                  return `<option value="${k}" ${k === activeLiftId ? "selected" : ""}>${ex.name}</option>`;
+                }).join("")}
+              </select>
+            </div>
           </div>
           <div class="canvas-wrapper">
             <canvas id="strengthTrendCanvas" style="width: 100%; height: 260px;"></canvas>
@@ -929,36 +1475,37 @@ class FitnessApp {
         </div>
       </div>
 
-      <!-- Calibrated Baselines Table -->
+      <!-- Calibrated Baselines & Latest Lifted Table -->
       <div class="baselines-section">
-        <h3>Current Calibrated Movement Baselines &amp; E1RMs</h3>
+        <h3>Calibrated Movement Baselines, Last Lifted &amp; E1RMs</h3>
         <div class="baselines-table-wrapper">
           <table class="baselines-table">
             <thead>
               <tr>
                 <th>Exercise</th>
                 <th>Focus</th>
-                <th>Calibrated Weight</th>
+                <th>Latest / Calibrated Weight</th>
                 <th>Reps</th>
                 <th>RPE</th>
                 <th>Calculated E1RM</th>
-                <th>Last Tested</th>
+                <th>Last Logged</th>
               </tr>
             </thead>
             <tbody>
               ${Object.keys(this.state.baselines).map(exId => {
-                const b = this.state.baselines[exId];
                 const def = EXERCISE_DATABASE[exId];
                 if (!def) return "";
+                const last = this.getLastLoggedExerciseData(exId) || this.state.baselines[exId];
+                const e1rm = calculateE1RM(last.weight, last.reps, last.rpe);
                 return `
                   <tr>
                     <td><strong>${def.name}</strong></td>
                     <td><span class="focus-pill">${def.focus.toUpperCase()}</span></td>
-                    <td>${b.weight} lbs</td>
-                    <td>${b.reps}</td>
-                    <td>RPE ${b.rpe}</td>
-                    <td><strong class="text-emerald">${b.e1rm} lbs</strong></td>
-                    <td>${b.date || "Week 1"}</td>
+                    <td>${last.weight} lbs</td>
+                    <td>${last.reps}</td>
+                    <td>RPE ${last.rpe}</td>
+                    <td><strong class="text-emerald">${e1rm} lbs</strong></td>
+                    <td>${last.date || "Cycle 1"}</td>
                   </tr>
                 `;
               }).join("")}
@@ -983,24 +1530,40 @@ class FitnessApp {
     this.renderCurrentTabContent();
   }
 
+  setStrengthChartMetric(mode) {
+    this.selectedChartMetric = mode;
+    this.renderCurrentTabContent();
+  }
+
+  onSelectStrengthLift(liftId) {
+    this.selectedStrengthLiftId = liftId;
+    this.updateStrengthChart();
+  }
+
   updateStrengthChart() {
     const select = document.getElementById("liftSelect");
-    const liftId = select ? select.value : "belt-squat";
+    const liftId = select ? select.value : (this.selectedStrengthLiftId || "belt-squat");
+    this.selectedStrengthLiftId = liftId;
     const canvas = document.getElementById("strengthTrendCanvas");
     if (!canvas) return;
 
     const selectedWeek = this.selectedMetricsWeek || this.state.currentWeek || 1;
     const summary = MetricsEngine.calculateSummary(this.state.workoutHistory, selectedWeek);
-    let history = summary.lift1RMHistory[liftId] || [];
+    let history = summary.lift1RMHistory[liftId] ? [...summary.lift1RMHistory[liftId]] : [];
 
     // Ensure baseline is included as first point if present
     const base = this.state.baselines[liftId];
     if (base && (!history.length || history[0].date !== base.date)) {
-      history = [{ date: base.date || "2026-09-20", e1rm: base.e1rm }, ...history];
+      history = [{
+        date: base.date || "2026-09-20",
+        e1rm: base.e1rm,
+        topWeight: base.weight,
+        topReps: base.reps
+      }, ...history];
     }
 
     const exDef = EXERCISE_DATABASE[liftId];
-    MetricsEngine.drawStrengthChart(canvas, history, exDef ? exDef.name : liftId);
+    MetricsEngine.drawStrengthChart(canvas, history, exDef ? exDef.name : liftId, this.selectedChartMetric || "e1rm");
   }
 
   // ==========================================

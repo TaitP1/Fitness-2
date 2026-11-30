@@ -2249,3 +2249,396 @@ html, body {
     height: auto;
   }
 }
+
+/* ===================================================================
+   WAKE LOCK, AUTO-PROGRESSION, QUICK WEIGHT BUTTONS, TRAVEL & ZONE 2
+   =================================================================== */
+
+/* Screen Wake Lock Active Button */
+.header-btn.btn-awake-on {
+  background-color: rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.45);
+  color: var(--accent-emerald);
+  font-weight: 700;
+}
+
+/* Rolling 4-Day Queue & Workout Mode Toolbar */
+.workout-modes-toolbar {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rolling-queue-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-main);
+}
+
+.rolling-queue-pill em {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.mode-toggles-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.btn-mode-toggle {
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  padding: 7px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-mode-toggle:hover {
+  border-color: var(--border-highlight);
+  background-color: var(--bg-card-hover);
+}
+
+.btn-mode-toggle.mode-active-amber {
+  background-color: rgba(245, 158, 11, 0.18);
+  border-color: var(--accent-amber);
+  color: var(--accent-amber);
+}
+
+.btn-mode-toggle.mode-active-cyan {
+  background-color: rgba(6, 182, 212, 0.18);
+  border-color: var(--accent-cyan);
+  color: var(--accent-cyan);
+}
+
+.btn-mode-toggle.mode-active-emerald {
+  background-color: rgba(16, 185, 129, 0.18);
+  border-color: var(--accent-emerald);
+  color: var(--accent-emerald);
+}
+
+.btn-ics-export {
+  border-color: rgba(56, 189, 248, 0.4);
+  color: var(--accent-sky);
+}
+
+/* Last Session Reference Line */
+.last-session-ref-line {
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-left: 3px solid var(--accent-sky);
+  border-radius: var(--radius-sm);
+  padding: 7px 12px;
+  margin-bottom: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.last-ref-pill {
+  color: var(--text-main);
+}
+
+.last-ref-pill strong {
+  color: var(--accent-sky);
+}
+
+.last-ref-reason {
+  color: var(--accent-emerald);
+  font-weight: 700;
+  font-size: 11px;
+}
+
+/* Quick Weight Adjustment Buttons (-5, -2.5, +2.5, +5) */
+.weight-input-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.weight-quick-btns {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.btn-w-adj {
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+  line-height: 1.1;
+  transition: all 0.15s ease;
+}
+
+.btn-w-adj:hover, .btn-w-adj:active {
+  background-color: var(--accent-emerald);
+  border-color: var(--accent-emerald);
+  color: #fff;
+}
+
+/* Superset & Strength Top-Set Badges */
+.superset-badge {
+  background-color: var(--accent-cyan);
+  color: #090d16;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 4px;
+  margin-right: 4px;
+}
+
+.card-superset-active {
+  border-left: 3px solid var(--accent-cyan);
+}
+
+.topset-tag {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background-color: rgba(245, 158, 11, 0.18);
+  color: var(--accent-amber);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  font-weight: 700;
+}
+
+.topset-pill {
+  color: var(--accent-amber);
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.row-strength-topset {
+  background-color: rgba(245, 158, 11, 0.06);
+}
+
+/* Zone 2 Conditioning Finisher Card */
+.zone2-finisher-card {
+  background: linear-gradient(135deg, rgba(6, 182, 212, 0.12), rgba(15, 23, 42, 0.92));
+  border: 1px solid rgba(6, 182, 212, 0.35);
+  border-radius: var(--radius-lg);
+  padding: 18px 20px;
+  margin-top: 24px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+}
+
+.zone2-badge {
+  display: inline-block;
+  background-color: var(--accent-cyan);
+  color: #090d16;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 4px;
+  margin-bottom: 4px;
+}
+
+.zone2-timer-btns {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.btn-zone2-timer {
+  background: rgba(6, 182, 212, 0.18);
+  border: 1px solid var(--accent-cyan);
+  color: var(--accent-cyan);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-zone2-timer:hover {
+  background: var(--accent-cyan);
+  color: #090d16;
+}
+
+/* Metrics Chart Mode Toggle & Calendar / Streak Grid */
+.chart-controls-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.metric-mode-toggle {
+  display: inline-flex;
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.btn-chart-mode {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 10px;
+  cursor: pointer;
+}
+
+.btn-chart-mode.active {
+  background-color: var(--accent-emerald);
+  color: #fff;
+}
+
+.calendar-streak-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 18px 20px;
+  margin-bottom: 24px;
+}
+
+.calendar-streak-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.calendar-streak-header h3 {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.completed-dates-pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.dates-label {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.completed-date-pill {
+  background-color: rgba(16, 185, 129, 0.15);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  color: var(--accent-emerald);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+
+.calendar-28day-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+
+.cal-day-cell {
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 6px 4px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.cal-day-cell.cal-day-done {
+  background-color: rgba(16, 185, 129, 0.18);
+  border-color: var(--accent-emerald);
+}
+
+.cal-day-cell.cal-day-today {
+  border-color: var(--accent-sky);
+}
+
+.cal-wkday {
+  font-size: 9px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+}
+
+.cal-mday {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.cal-status {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--accent-emerald);
+  min-height: 14px;
+}
+
+@media (max-width: 768px) {
+  .weight-input-wrapper {
+    flex-direction: column;
+    gap: 3px;
+    width: 100%;
+  }
+
+  .weight-quick-btns {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 2px;
+    width: 100%;
+  }
+
+  .btn-w-adj {
+    padding: 3px 1px;
+    font-size: 9px;
+    text-align: center;
+  }
+
+  .workout-modes-toolbar {
+    padding: 10px;
+  }
+
+  .mode-toggles-group {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+
+  .btn-mode-toggle {
+    font-size: 11px;
+    padding: 8px 6px;
+    text-align: center;
+  }
+
+  .calendar-28day-grid {
+    gap: 4px;
+  }
+
+  .cal-day-cell {
+    padding: 4px 2px;
+  }
+}

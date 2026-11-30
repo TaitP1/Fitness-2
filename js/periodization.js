@@ -131,6 +131,181 @@ function getNextWeekProgression(loggedWeight, loggedReps, loggedRPE, targetReps,
   };
 }
 
+// Parse rep range string (e.g., "8-10", "12-15", "6-8", "8 each") into min/max numbers
+function parseRepRange(repsStr) {
+  const str = String(repsStr || "8").trim();
+  const rangeMatch = str.match(/(\d+)\s*-\s*(\d+)/);
+  if (rangeMatch) {
+    const minReps = parseInt(rangeMatch[1], 10);
+    const maxReps = parseInt(rangeMatch[2], 10);
+    return { minReps, maxReps, defaultReps: minReps };
+  }
+  const singleMatch = str.match(/(\d+)/);
+  if (singleMatch) {
+    const val = parseInt(singleMatch[1], 10);
+    return { minReps: val, maxReps: val, defaultReps: val };
+  }
+  return { minReps: 8, maxReps: 10, defaultReps: 8 };
+}
+
+// Determine whether an exercise gets +5 lbs (lower/compound) or +2.5 lbs (upper/isolation)
+function isLowerOrCompoundMovement(exerciseId) {
+  const exDef = (typeof EXERCISE_DATABASE !== "undefined") ? EXERCISE_DATABASE[exerciseId] : null;
+  if (!exDef) return false;
+  if (exDef.focus === "legs") return true;
+  if (exDef.pattern === "Squat" || exDef.pattern === "Hinge" || exDef.pattern === "Hinge/Squat Hybrid") return true;
+  const heavyCompounds = [
+    "belt-squat",
+    "romanian-deadlift",
+    "trap-bar-deadlift",
+    "front-squat",
+    "barbell-row",
+    "chest-supported-tbar-row",
+    "lat-pulldown",
+    "pull-ups",
+    "goblet-squat",
+    "bulgarian-split-squat"
+  ];
+  return heavyCompounds.includes(exerciseId);
+}
+
+// Calculate today's Optimal Target from most recent logged session or baseline
+function calculateSessionTargetFromHistory(lastLog, exItem, exerciseId, baselineData) {
+  const { minReps, maxReps } = parseRepRange(exItem.reps);
+  const targetRpe = parseFloat(exItem.targetRPE) || 8.0;
+  const bump = isLowerOrCompoundMovement(exerciseId) ? 5 : 2.5;
+
+  if (lastLog && lastLog.weight > 0) {
+    const lastW = parseFloat(lastLog.weight);
+    const lastR = parseInt(lastLog.reps) || minReps;
+    const lastRpe = parseFloat(lastLog.rpe) || targetRpe;
+    const e1rm = calculateE1RM(lastW, lastR, lastRpe);
+
+    // Rule: If user hit top of prescribed rep range at or below target RPE last time, bump weight by +2.5 or +5 lbs
+    if (lastR >= maxReps && lastRpe <= targetRpe) {
+      const nextW = Math.round((lastW + bump) * 10) / 10;
+      return {
+        targetWeight: nextW,
+        targetReps: minReps,
+        e1rm,
+        bumpLbs: bump,
+        status: "bump",
+        reason: `Hit top of rep range (${lastR} reps @ RPE ${lastRpe}) last session → +${bump} lbs bump!`
+      };
+    } else if (lastRpe > targetRpe + 1.0) {
+      const resetW = Math.max(5, Math.round((lastW * 0.95) / 2.5) * 2.5);
+      return {
+        targetWeight: resetW,
+        targetReps: minReps,
+        e1rm,
+        bumpLbs: resetW - lastW,
+        status: "reset",
+        reason: `Last session RPE ${lastRpe} overshot target → -5% technical reset`
+      };
+    } else {
+      // Otherwise keep previous weight and aim for +1 rep
+      const nextR = Math.min(maxReps + 1, lastR + 1);
+      return {
+        targetWeight: lastW,
+        targetReps: nextR,
+        e1rm,
+        bumpLbs: 0,
+        status: "rep_up",
+        reason: `Keep ${lastW} lbs & aim for ${nextR} reps (+1 rep progression target)`
+      };
+    }
+  }
+
+  if (baselineData && baselineData.e1rm > 0) {
+    const optW = getOptimalWeight(baselineData.e1rm, minReps, targetRpe);
+    return {
+      targetWeight: optW,
+      targetReps: minReps,
+      e1rm: baselineData.e1rm,
+      bumpLbs: 0,
+      status: "baseline",
+      reason: `Calculated from baseline E1RM (${baselineData.e1rm} lbs)`
+    };
+  }
+
+  return {
+    targetWeight: "",
+    targetReps: minReps,
+    e1rm: 0,
+    bumpLbs: 0,
+    status: "uncalibrated",
+    reason: "No prior log found — log working weight & RPE today to set baseline"
+  };
+}
+
+// Travel / Busy-Week Mode: 2-Day Full-Body / Hotel-Gym (Dumbbell & Bodyweight) Fallback Routine (35-45 Mins)
+const TRAVEL_BUSY_WORKOUTS = [
+  {
+    day: 1,
+    name: "Travel Day 1: Full-Body A (Hotel/DB Squat, Pull & Delts)",
+    focus: "Quads, Lats, Lateral Delts & Core (35-45 Min Express)",
+    warmup: [
+      { name: "World's Greatest Stretch & Thoracic Openers", prescription: "5 reps/side", note: "Full-body mobility in 90 seconds" },
+      { name: "Scapular Push-Ups & Arm Circles", prescription: "15 reps", note: "Shoulder girdle activation" },
+      { name: "Bodyweight Squat Prying Hold", prescription: "45 sec", note: "Hip and ankle opener" }
+    ],
+    exercises: [
+      { exerciseId: "goblet-squat", sets: 3, reps: "10-12", targetRPE: 8.0, rest: 60, supersetGroup: "A1", note: "Dumbbell or Kettlebell Goblet Squat; 3s negative." },
+      { exerciseId: "pull-ups", sets: 3, reps: "8-10", targetRPE: 8.0, rest: 60, supersetGroup: "A2", note: "Pair with Goblet Squat (or swap to Single-Arm DB Row)." },
+      { exerciseId: "bulgarian-split-squat", sets: 3, reps: "10 each", targetRPE: 8.5, rest: 60, supersetGroup: "B1", note: "High quad & glute stimulus with moderate hotel dumbbells." },
+      { exerciseId: "seated-dumbbell-press", sets: 3, reps: "10-12", targetRPE: 8.5, rest: 60, supersetGroup: "B2", note: "Full ROM down to shoulders." },
+      { exerciseId: "dumbbell-lateral-raise", sets: 3, reps: "15", targetRPE: 9.0, rest: 45, supersetGroup: "C1", note: "Strict lateral delt caps; short rest." },
+      { exerciseId: "standing-calf-raise", sets: 3, reps: "15-20", targetRPE: 9.0, rest: 45, supersetGroup: "C2", note: "Single-leg DB calf raise on step with 2s bottom stretch." }
+    ]
+  },
+  {
+    day: 2,
+    name: "Travel Day 2: Full-Body B (Hotel/DB Hinge, Row, Chest & Arms)",
+    focus: "Hamstrings, Upper Back, Chest & Arms (35-45 Min Express)",
+    warmup: [
+      { name: "Cat-Cow & Thoracic Spine Rotations", prescription: "8 reps", note: "Spinal fluidity" },
+      { name: "Single-Leg RDL Reach (Bodyweight)", prescription: "8 reps/side", note: "Hamstring & glute hinge activation" },
+      { name: "Band / Towel Dislocates & Pull-Aparts", prescription: "15 reps", note: "Rear delt & posture primer" }
+    ],
+    exercises: [
+      { exerciseId: "romanian-deadlift", sets: 3, reps: "10-12", targetRPE: 8.0, rest: 60, supersetGroup: "A1", note: "Dumbbell or Barbell RDL; pause 1s in deep hamstring stretch." },
+      { exerciseId: "incline-dumbbell-bench", sets: 3, reps: "10-12", targetRPE: 8.0, rest: 60, supersetGroup: "A2", note: "Deep pectoral stretch; pair with RDL." },
+      { exerciseId: "dumbbell-row", sets: 3, reps: "10-12", targetRPE: 8.5, rest: 60, supersetGroup: "B1", note: "Brace hand on bench; drive elbow toward hip." },
+      { exerciseId: "dumbbell-lateral-raise", sets: 3, reps: "15", targetRPE: 9.0, rest: 45, supersetGroup: "B2", note: "High-rep metabolic deltoid work." },
+      { exerciseId: "incline-bicep-curl", sets: 3, reps: "12-15", targetRPE: 8.5, rest: 45, supersetGroup: "C1", note: "Lengthened bicep curl." },
+      { exerciseId: "farmers-carry", sets: 3, reps: "45 sec walk", targetRPE: 8.5, rest: 45, supersetGroup: "C2", note: "Heavy dumbbell carry for traps, grip, and core." }
+    ]
+  }
+];
+
+// Winter Zone 2 / Aerobic Base Conditioning Finisher Options (15-20 Mins)
+const ZONE2_FINISHER_PROTOCOLS = [
+  {
+    id: "incline_walk",
+    name: "Incline Treadmill Walk (Zone 2 Nasal Breathing)",
+    durationMins: 15,
+    hrTarget: "130-145 BPM",
+    prescription: "12-15% Incline @ 3.0-3.3 mph for 15-20 mins",
+    note: "Zero eccentric joint impact; builds mitochondrial density and capillary beds for Spring Functional Phase."
+  },
+  {
+    id: "stationary_bike",
+    name: "Stationary / Echo Bike Steady State",
+    durationMins: 20,
+    hrTarget: "130-145 BPM",
+    prescription: "75-85 RPM steady cadence for 15-20 mins",
+    note: "Flushes lower-body metabolites and enhances cardiac stroke volume without interfering with hypertrophy."
+  },
+  {
+    id: "rower_zone2",
+    name: "Rowing Ergometer Aerobic Base",
+    durationMins: 15,
+    hrTarget: "135-145 BPM",
+    prescription: "20-22 strokes/min, damper 4-5 for 15 mins",
+    note: "Low-impact posterior chain & upper back aerobic conditioning."
+  }
+];
+
 // Master Periodization Schedule
 const PERIODIZATION_SCHEDULE = {
   // BASELINE WEEK (Week 1)
@@ -324,12 +499,12 @@ const PERIODIZATION_SCHEDULE = {
           { name: "Dead Hang Lat Stretch", prescription: "45 sec", note: "Deep latissimus lengthening" }
         ],
         exercises: [
-          { exerciseId: "lat-pulldown", sets: 4, reps: "10-12", targetRPE: 9.0, rest: 90, note: "Include 3 lengthened partials at end of final 2 sets." },
-          { exerciseId: "cable-lateral-raise", sets: 5, reps: "12-15", targetRPE: 9.0, rest: 60, note: "Set pulley at wrist height for max stretch torque." },
-          { exerciseId: "chest-supported-tbar-row", sets: 4, reps: "8-10", targetRPE: 8.5, rest: 90, note: "Full shoulder protraction stretch." },
-          { exerciseId: "overhead-barbell-press", sets: 3, reps: "6-8", targetRPE: 8.5, rest: 120, note: "Strict deltoid power." },
-          { exerciseId: "face-pulls", sets: 4, reps: "15-20", targetRPE: 9.0, rest: 60, note: "2-second rear delt peak hold." },
-          { exerciseId: "incline-dumbbell-bench", sets: 3, reps: "8-10", targetRPE: 8.5, rest: 90, note: "Deep pec stretch." }
+          { exerciseId: "lat-pulldown", sets: 4, reps: "10-12", targetRPE: 9.0, rest: 90, hasStrengthTopSet: true, supersetGroup: "A1", note: "Include 3 lengthened partials at end of final 2 sets." },
+          { exerciseId: "overhead-barbell-press", sets: 4, reps: "6-8", targetRPE: 8.5, rest: 120, hasStrengthTopSet: true, supersetGroup: "A2", note: "Top set 1x3-5 @ RPE 8, then hypertrophy back-off sets." },
+          { exerciseId: "chest-supported-tbar-row", sets: 4, reps: "8-10", targetRPE: 8.5, rest: 90, hasStrengthTopSet: true, supersetGroup: "B1", note: "Full shoulder protraction stretch." },
+          { exerciseId: "incline-dumbbell-bench", sets: 3, reps: "8-10", targetRPE: 8.5, rest: 90, supersetGroup: "B2", note: "Deep pec stretch; antagonist pair with T-Bar Row." },
+          { exerciseId: "cable-lateral-raise", sets: 5, reps: "12-15", targetRPE: 9.0, rest: 60, supersetGroup: "C1", note: "Set pulley at wrist height for max stretch torque." },
+          { exerciseId: "face-pulls", sets: 4, reps: "15-20", targetRPE: 9.0, rest: 60, supersetGroup: "C2", note: "2-second rear delt peak hold." }
         ]
       },
       {
@@ -343,11 +518,11 @@ const PERIODIZATION_SCHEDULE = {
           { name: "Glute Bridges & Banded Clamshells", prescription: "15 reps", note: "Glute firing prior to loading" }
         ],
         exercises: [
-          { exerciseId: "belt-squat", sets: 4, reps: "8-10", targetRPE: 9.0, rest: 120, note: "Deep knee flexion to parallel or below. 3 lengthened partials on last set." },
-          { exerciseId: "romanian-deadlift", sets: 4, reps: "8-10", targetRPE: 8.5, rest: 120, note: "Pause 1s at maximum hamstring stretch." },
-          { exerciseId: "bulgarian-split-squat", sets: 3, reps: "10-12 each", targetRPE: 9.0, rest: 90, note: "Glute and quad burn." },
-          { exerciseId: "leg-extension", sets: 4, reps: "12-15", targetRPE: 9.5, rest: 60, note: "Dropset on final set: drop weight 30% and rep to failure." },
-          { exerciseId: "standing-calf-raise", sets: 4, reps: "12-15", targetRPE: 9.0, rest: 60, note: "Deep loaded stretch." }
+          { exerciseId: "belt-squat", sets: 4, reps: "8-10", targetRPE: 9.0, rest: 120, hasStrengthTopSet: true, supersetGroup: "A1", note: "Deep knee flexion to parallel or below. 3 lengthened partials on last set." },
+          { exerciseId: "romanian-deadlift", sets: 4, reps: "8-10", targetRPE: 8.5, rest: 120, hasStrengthTopSet: true, supersetGroup: "A2", note: "Pause 1s at maximum hamstring stretch." },
+          { exerciseId: "bulgarian-split-squat", sets: 3, reps: "10-12 each", targetRPE: 9.0, rest: 90, supersetGroup: "B1", note: "Glute and quad burn." },
+          { exerciseId: "leg-extension", sets: 4, reps: "12-15", targetRPE: 9.5, rest: 60, supersetGroup: "B2", note: "Dropset on final set: drop weight 30% and rep to failure." },
+          { exerciseId: "standing-calf-raise", sets: 4, reps: "12-15", targetRPE: 9.0, rest: 60, supersetGroup: "C1", note: "Deep loaded stretch." }
         ]
       },
       {
@@ -360,12 +535,12 @@ const PERIODIZATION_SCHEDULE = {
           { name: "Passive Dead Hang", prescription: "45 sec", note: "Joint decompression" }
         ],
         exercises: [
-          { exerciseId: "pull-ups", sets: 4, reps: "8-10", targetRPE: 9.0, rest: 90, note: "Weighted if bodyweight exceeds 10 reps." },
-          { exerciseId: "seated-dumbbell-press", sets: 4, reps: "8-10", targetRPE: 9.0, rest: 90, note: "Elbows slightly tucked in scapular plane." },
-          { exerciseId: "cable-seated-row", sets: 4, reps: "10-12", targetRPE: 8.5, rest: 90, note: "Neutral grip drive to hips." },
-          { exerciseId: "dumbbell-lateral-raise", sets: 4, reps: "15", targetRPE: 9.5, rest: 60, note: "Myo-rep style: 15 reps + 4 breath rest + 4 reps + 4 reps." },
-          { exerciseId: "reverse-pec-deck", sets: 4, reps: "12-15", targetRPE: 9.0, rest: 60, note: "Posterior deltoid isolator." },
-          { exerciseId: "incline-bicep-curl", sets: 3, reps: "10-12", targetRPE: 8.5, rest: 60, note: "Supinated curl." }
+          { exerciseId: "pull-ups", sets: 4, reps: "8-10", targetRPE: 9.0, rest: 90, hasStrengthTopSet: true, supersetGroup: "A1", note: "Weighted if bodyweight exceeds 10 reps." },
+          { exerciseId: "seated-dumbbell-press", sets: 4, reps: "8-10", targetRPE: 9.0, rest: 90, hasStrengthTopSet: true, supersetGroup: "A2", note: "Elbows slightly tucked in scapular plane." },
+          { exerciseId: "cable-seated-row", sets: 4, reps: "10-12", targetRPE: 8.5, rest: 90, hasStrengthTopSet: true, supersetGroup: "B1", note: "Neutral grip drive to hips." },
+          { exerciseId: "dumbbell-lateral-raise", sets: 4, reps: "15", targetRPE: 9.5, rest: 60, supersetGroup: "B2", note: "Myo-rep style: 15 reps + 4 breath rest + 4 reps + 4 reps." },
+          { exerciseId: "reverse-pec-deck", sets: 4, reps: "12-15", targetRPE: 9.0, rest: 60, supersetGroup: "C1", note: "Posterior deltoid isolator." },
+          { exerciseId: "incline-bicep-curl", sets: 3, reps: "10-12", targetRPE: 8.5, rest: 60, supersetGroup: "C2", note: "Supinated curl." }
         ]
       },
       {
@@ -378,11 +553,11 @@ const PERIODIZATION_SCHEDULE = {
           { name: "Ankle Dorsiflexion Wall Taps", prescription: "10 reps/side", note: "Calf and soleus prep" }
         ],
         exercises: [
-          { exerciseId: "belt-squat", sets: 4, reps: "8-10", targetRPE: 8.5, rest: 120, note: "Solid quad drive, deep parallel depth." },
-          { exerciseId: "lying-leg-curl", sets: 4, reps: "10-12", targetRPE: 9.5, rest: 75, note: "Slow 3s eccentric on each rep." },
-          { exerciseId: "goblet-squat", sets: 3, reps: "12-15", targetRPE: 8.5, rest: 90, note: "Dumbbell goblet squat for quad pump & metabolite burnout." },
-          { exerciseId: "straight-arm-pulldown", sets: 4, reps: "12-15", targetRPE: 9.0, rest: 60, note: "Lat stretch and pump." },
-          { exerciseId: "standing-calf-raise", sets: 4, reps: "15-20", targetRPE: 9.0, rest: 60, note: "Full ankle dorsiflexion stretch." }
+          { exerciseId: "belt-squat", sets: 4, reps: "8-10", targetRPE: 8.5, rest: 120, hasStrengthTopSet: true, supersetGroup: "A1", note: "Solid quad drive, deep parallel depth." },
+          { exerciseId: "lying-leg-curl", sets: 4, reps: "10-12", targetRPE: 9.5, rest: 75, supersetGroup: "A2", note: "Slow 3s eccentric on each rep." },
+          { exerciseId: "goblet-squat", sets: 3, reps: "12-15", targetRPE: 8.5, rest: 90, supersetGroup: "B1", note: "Dumbbell goblet squat for quad pump & metabolite burnout." },
+          { exerciseId: "straight-arm-pulldown", sets: 4, reps: "12-15", targetRPE: 9.0, rest: 60, supersetGroup: "B2", note: "Lat stretch and pump." },
+          { exerciseId: "standing-calf-raise", sets: 4, reps: "15-20", targetRPE: 9.0, rest: 60, supersetGroup: "C1", note: "Full ankle dorsiflexion stretch." }
         ]
       }
     ]

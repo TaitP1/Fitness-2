@@ -100,6 +100,9 @@ const MetricsEngine = {
 
           if (exLog.sets && Array.isArray(exLog.sets)) {
             let maxE1rmInSession = 0;
+            let maxWeightInSession = 0;
+            let repsAtMaxWeight = 0;
+            let rpeAtMaxWeight = 8;
 
             exLog.sets.forEach(set => {
               if (set.completed) {
@@ -123,6 +126,12 @@ const MetricsEngine = {
                   });
                 }
 
+                if (w > maxWeightInSession || (w === maxWeightInSession && r > repsAtMaxWeight)) {
+                  maxWeightInSession = w;
+                  repsAtMaxWeight = r;
+                  rpeAtMaxWeight = rpe;
+                }
+
                 // E1RM
                 const e1rm = calculateE1RM(w, r, rpe);
                 if (e1rm > maxE1rmInSession) {
@@ -131,13 +140,16 @@ const MetricsEngine = {
               }
             });
 
-            if (maxE1rmInSession > 0) {
+            if (maxE1rmInSession > 0 || maxWeightInSession > 0) {
               if (!lift1RMHistory[exLog.exerciseId]) {
                 lift1RMHistory[exLog.exerciseId] = [];
               }
               lift1RMHistory[exLog.exerciseId].push({
                 date: dateStr,
                 e1rm: maxE1rmInSession,
+                topWeight: maxWeightInSession,
+                topReps: repsAtMaxWeight,
+                topRpe: rpeAtMaxWeight,
                 week: log.week || 1
               });
             }
@@ -161,8 +173,8 @@ const MetricsEngine = {
     };
   },
 
-  // Draw 1RM Strength Line Chart on Canvas
-  drawStrengthChart(canvas, historyData = [], liftName = "Exercise Strength (E1RM)") {
+  // Draw 1RM or Top-Set Working Weight Strength Line Chart on Canvas
+  drawStrengthChart(canvas, historyData = [], liftName = "Exercise Strength", metricMode = "e1rm") {
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     const dpr = window.devicePixelRatio || 1;
@@ -178,11 +190,17 @@ const MetricsEngine = {
     ctx.fillStyle = "#1e293b";
     ctx.fillRect(0, 0, width, height);
 
+    const isTopWeight = metricMode === "topWeight";
+    const metricLabel = isTopWeight ? "Top-Set Working Weight" : "Estimated 1RM";
+    const lineColor = isTopWeight ? "#38bdf8" : "#10b981";
+    const gradStart = isTopWeight ? "rgba(56, 189, 248, 0.35)" : "rgba(16, 185, 129, 0.35)";
+    const gradEnd = isTopWeight ? "rgba(56, 189, 248, 0.0)" : "rgba(16, 185, 129, 0.0)";
+
     if (!historyData || historyData.length < 1) {
       ctx.fillStyle = "#94a3b8";
       ctx.font = "13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto";
       ctx.textAlign = "center";
-      ctx.fillText(`Log sessions of ${liftName} to view trend`, width / 2, height / 2);
+      ctx.fillText(`Log sessions of ${liftName} to view ${metricLabel} trend`, width / 2, height / 2);
       return;
     }
 
@@ -190,11 +208,11 @@ const MetricsEngine = {
     const chartW = width - padding.left - padding.right;
     const chartH = height - padding.top - padding.bottom;
 
-    const values = historyData.map(d => d.e1rm);
+    const values = historyData.map(d => isTopWeight ? (d.topWeight || d.e1rm || 0) : (d.e1rm || 0));
     let minVal = Math.floor(Math.min(...values) * 0.95);
     let maxVal = Math.ceil(Math.max(...values) * 1.05);
     if (minVal === maxVal) {
-      minVal -= 10;
+      minVal = Math.max(0, minVal - 10);
       maxVal += 10;
     }
 
@@ -217,32 +235,33 @@ const MetricsEngine = {
     }
 
     if (historyData.length === 1) {
-      // Single point
+      const singleVal = values[0];
       const pX = padding.left + chartW / 2;
       const pY = padding.top + chartH / 2;
       ctx.beginPath();
       ctx.arc(pX, pY, 6, 0, Math.PI * 2);
-      ctx.fillStyle = "#10b981";
+      ctx.fillStyle = lineColor;
       ctx.fill();
       ctx.fillStyle = "#f8fafc";
       ctx.font = "bold 11px sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(`${historyData[0].e1rm} lbs (Baseline)`, pX, pY - 12);
+      ctx.fillText(`${singleVal} lbs (${metricLabel})`, pX, pY - 12);
       ctx.fillText(historyData[0].date, pX, height - 15);
       return;
     }
 
     // Line & Gradient Fill
     const points = historyData.map((d, idx) => {
+      const v = values[idx];
       const x = padding.left + (chartW / (historyData.length - 1)) * idx;
-      const y = padding.top + chartH - ((d.e1rm - minVal) / (maxVal - minVal)) * chartH;
-      return { x, y, val: d.e1rm, date: d.date };
+      const y = padding.top + chartH - ((v - minVal) / (maxVal - minVal)) * chartH;
+      return { x, y, val: v, date: d.date, reps: d.topReps };
     });
 
     // Area gradient
     const gradient = ctx.createLinearGradient(0, padding.top, 0, height - padding.bottom);
-    gradient.addColorStop(0, "rgba(16, 185, 129, 0.35)");
-    gradient.addColorStop(1, "rgba(16, 185, 129, 0.0)");
+    gradient.addColorStop(0, gradStart);
+    gradient.addColorStop(1, gradEnd);
 
     ctx.beginPath();
     ctx.moveTo(points[0].x, points[0].y);
@@ -257,7 +276,7 @@ const MetricsEngine = {
     ctx.beginPath();
     ctx.moveTo(points[0].x, points[0].y);
     points.forEach(p => ctx.lineTo(p.x, p.y));
-    ctx.strokeStyle = "#10b981";
+    ctx.strokeStyle = lineColor;
     ctx.lineWidth = 3;
     ctx.stroke();
 
@@ -265,11 +284,17 @@ const MetricsEngine = {
     points.forEach((p) => {
       ctx.beginPath();
       ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
-      ctx.fillStyle = "#38bdf8";
+      ctx.fillStyle = isTopWeight ? "#10b981" : "#38bdf8";
       ctx.fill();
       ctx.strokeStyle = "#0f172a";
       ctx.lineWidth = 2;
       ctx.stroke();
+
+      // Show value above dot
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "bold 9px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`${p.val}`, p.x, p.y - 8);
 
       // Show date at bottom
       ctx.fillStyle = "#94a3b8";
@@ -283,7 +308,55 @@ const MetricsEngine = {
     ctx.fillStyle = "#f8fafc";
     ctx.font = "bold 12px sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText(`${liftName} - Estimated 1RM Progression`, padding.left, 20);
+    ctx.fillText(`${liftName} — ${metricLabel}`, padding.left, 20);
+  },
+
+  // Compute Calendar & Rolling Streak Data from workoutHistory
+  calculateCalendarAndStreak(logs = []) {
+    const completedDatesMap = {};
+    logs.forEach(log => {
+      const d = log.date || new Date().toISOString().split("T")[0];
+      if (!completedDatesMap[d]) {
+        completedDatesMap[d] = { count: 0, workouts: [], sets: 0 };
+      }
+      completedDatesMap[d].count++;
+      completedDatesMap[d].workouts.push(log.name || `Day ${log.day || 1}`);
+      if (log.exercises) {
+        log.exercises.forEach(ex => {
+          if (ex.sets) {
+            completedDatesMap[d].sets += ex.sets.filter(s => s.completed).length;
+          }
+        });
+      }
+    });
+
+    const allDatesSorted = Object.keys(completedDatesMap).sort();
+    // Build a 28-day calendar window anchored to today (or most recent log date if in sample mode)
+    const todayStr = new Date().toISOString().split("T")[0];
+    const anchorDate = new Date();
+    const recent28Days = [];
+    for (let i = 27; i >= 0; i--) {
+      const dt = new Date(anchorDate);
+      dt.setDate(dt.getDate() - i);
+      const iso = dt.toISOString().split("T")[0];
+      const monthDay = iso.substring(5); // MM-DD
+      const weekday = dt.toLocaleDateString("en-US", { weekday: "short" });
+      recent28Days.push({
+        dateStr: iso,
+        monthDay,
+        weekday,
+        isToday: iso === todayStr,
+        completed: !!completedDatesMap[iso],
+        info: completedDatesMap[iso] || null
+      });
+    }
+
+    return {
+      completedDatesMap,
+      allDatesSorted,
+      totalCompletedDays: allDatesSorted.length,
+      recent28Days
+    };
   },
 
   // Draw Muscle Volume vs Scientific Target (10-20 Sets/Week)
