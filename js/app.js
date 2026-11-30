@@ -42,6 +42,9 @@ class FitnessApp {
       travelMode: false,
       travelDay: 1,
       expressMode: false,
+      focusMode: false,
+      expandedCards: {},
+      dockMinimized: false,
       strengthTopSetEnabled: true,
       zone2Checked: {},
       baselines: {
@@ -750,6 +753,9 @@ class FitnessApp {
           <button class="btn-mode-toggle ${(isMeso2 ? this.state.strengthTopSetEnabled : this.state.forceStrengthTopSet) ? "mode-active-emerald" : ""}" onclick="app.toggleStrengthTopSet()">
             🏋️ ${(isMeso2 ? this.state.strengthTopSetEnabled : this.state.forceStrengthTopSet) ? "Winter Top-Set (1x3-5 @ RPE 8): ON" : "Add 1x3-5 Strength Top-Set"}
           </button>
+          <button class="btn-mode-toggle ${this.state.focusMode ? "mode-active-emerald" : ""}" onclick="app.toggleFocusMode()" title="Auto-collapse completed exercises into a single line so you focus on one movement at a time">
+            🎯 ${this.state.focusMode ? "Focus Mode: ON" : "Focus Mode (Collapse Done)"}
+          </button>
           <button class="btn-mode-toggle" onclick="app.shiftScheduleForward()" title="Shift today's workout forward by 1 day without breaking your rotation">
             ⏭️ Roll Forward 1 Day
           </button>
@@ -1010,13 +1016,25 @@ class FitnessApp {
         </div>
       `;
 
+      const allSetsDoneForEx = (completedSets.length >= effectiveSetsCount && effectiveSetsCount > 0);
+      const cardCollapseKey = `${modePrefix}_d${dayIndex + 1}_${effectiveExId}`;
+      const manualExpandState = this.state.expandedCards && this.state.expandedCards[cardCollapseKey];
+      const isCardCollapsed = manualExpandState !== undefined
+        ? (manualExpandState === "collapsed")
+        : (this.state.focusMode && allSetsDoneForEx);
+
+      const bestCompletedSummary = completedSets.length > 0
+        ? ` • Top: ${completedSets[completedSets.length - 1].weight} lbs × ${completedSets[completedSets.length - 1].reps}`
+        : "";
+
       exercisesHtml += `
-        <div class="exercise-card ${showSupersetBadge ? "card-superset-active" : ""}" id="excard_${effectiveExId}">
+        <div class="exercise-card ${showSupersetBadge ? "card-superset-active" : ""} ${allSetsDoneForEx ? "card-all-done" : ""} ${isCardCollapsed ? "card-collapsed" : ""}" id="excard_${effectiveExId}">
           <div class="exercise-card-header">
             <div class="ex-header-info">
               <div class="ex-pattern-tag">
                 ${showSupersetBadge ? `<span class="superset-badge">⚡ SUPERSET ${supersetPairLabel}</span> ` : ""}
                 ${exDef.pattern} • Focus: ${exDef.focus.toUpperCase()}
+                ${allSetsDoneForEx ? `<span class="done-card-pill">✓ ${completedSets.length}/${effectiveSetsCount} Sets Logged${bestCompletedSummary}</span>` : ""}
               </div>
               <h3 class="ex-name" onclick="app.openExerciseModal('${effectiveExId}', '${subKey}')">${exDef.name}</h3>
               <div class="ex-tempo-rest">
@@ -1036,40 +1054,45 @@ class FitnessApp {
               <button class="btn-quick-rest" data-quick-rest="${effectiveRest}" data-exercise-name="${exDef.name}">
                 ⏱️ ${effectiveRest}s Rest
               </button>
+              <button class="btn-card-collapse" onclick="app.toggleCardCollapse('${cardCollapseKey}', ${isCardCollapsed})" title="Collapse or Expand Exercise Card">
+                ${isCardCollapsed ? "▼ Expand" : "▲"}
+              </button>
             </div>
           </div>
 
-          ${isSwapped ? `
-            <div class="swapped-notice-bar">
-              <span>Substituted from original: <strong>${EXERCISE_DATABASE[originalExId] ? EXERCISE_DATABASE[originalExId].name : originalExId}</strong></span>
-              <button class="btn-undo-swap" onclick="app.resetSubstitution('${subKey}')">↩️ Reset to Original</button>
+          <div class="exercise-card-Collapsible-body ${isCardCollapsed ? "hidden" : ""}">
+            ${isSwapped ? `
+              <div class="swapped-notice-bar">
+                <span>Substituted from original: <strong>${EXERCISE_DATABASE[originalExId] ? EXERCISE_DATABASE[originalExId].name : originalExId}</strong></span>
+                <button class="btn-undo-swap" onclick="app.resetSubstitution('${subKey}')">↩️ Reset to Original</button>
+              </div>
+            ` : ""}
+
+            ${lastSessionLineHtml}
+            ${e1rmDisplay}
+            ${progressionHtml}
+
+            <div class="sets-table-wrapper">
+              <table class="sets-table">
+                <thead>
+                  <tr>
+                    <th class="col-setnum">Set</th>
+                    <th class="col-target">Prescription</th>
+                    <th class="col-weight">Weight (lbs)</th>
+                    <th class="col-reps">Reps</th>
+                    <th class="col-rpe">RPE</th>
+                    <th class="col-action">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${setsRows}
+                </tbody>
+              </table>
             </div>
-          ` : ""}
 
-          ${lastSessionLineHtml}
-          ${e1rmDisplay}
-          ${progressionHtml}
-
-          <div class="sets-table-wrapper">
-            <table class="sets-table">
-              <thead>
-                <tr>
-                  <th class="col-setnum">Set</th>
-                  <th class="col-target">Prescription</th>
-                  <th class="col-weight">Weight (lbs)</th>
-                  <th class="col-reps">Reps</th>
-                  <th class="col-rpe">RPE</th>
-                  <th class="col-action">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${setsRows}
-              </tbody>
-            </table>
-          </div>
-
-          <div class="exercise-coaching-tip">
-            <strong>Key Cue:</strong> ${exDef.cues[0]}
+            <div class="exercise-coaching-tip">
+              <strong>Key Cue:</strong> ${exDef.cues[0]}
+            </div>
           </div>
         </div>
       `;
@@ -1219,6 +1242,27 @@ class FitnessApp {
   shiftScheduleForward() {
     timerManager.triggerHaptic(30);
     this.showToast(`⏭️ Schedule rolled forward! Day ${this.state.currentDay} stays queued as your next workout with zero penalty.`, "success");
+  }
+
+  toggleFocusMode() {
+    this.state.focusMode = !this.state.focusMode;
+    this.state.expandedCards = {};
+    this.saveState();
+    this.renderCurrentTabContent();
+    this.showToast(this.state.focusMode ? "🎯 Focus Mode ON — Completed exercises auto-collapse into a compact summary" : "Focus Mode OFF — All cards expanded", "info");
+  }
+
+  toggleCardCollapse(cardKey, currentlyCollapsed) {
+    if (!this.state.expandedCards) this.state.expandedCards = {};
+    this.state.expandedCards[cardKey] = currentlyCollapsed ? "expanded" : "collapsed";
+    this.saveState();
+    this.renderCurrentTabContent();
+  }
+
+  toggleDockMinimize() {
+    this.state.dockMinimized = !this.state.dockMinimized;
+    this.saveState();
+    this.updateTimerDock(timerManager.activeTimer);
   }
 
   toggleZone2Checklist(zKey, checked) {
@@ -1794,12 +1838,18 @@ class FitnessApp {
         </div>
       </div>
 
-      <!-- Personal Records (PR) Trophy Feed & Bodyweight Log -->
+      <!-- Interactive Full-Body Weekly Muscle Heatmap + PR Trophy Feed -->
       <div class="pr-trophy-section">
         <div class="pr-trophy-col">
+          <h3>🔥 Cycle #${selectedWeek} Full-Body Muscle Volume Heatmap</h3>
+          <p class="chart-sub" style="margin-bottom: 10px;">Shaded dynamically from your logged work sets in Cycle #${selectedWeek}:</p>
+          ${AnatomyVisualizer.renderWeeklyHeatmap(summary.weeklyMuscleSets)}
+        </div>
+
+        <div class="pr-trophy-col">
           <h3>🏆 Personal Records (PR) Trophy Feed</h3>
-          <div class="pr-pills-list">
-            ${(this.state.prHistory && this.state.prHistory.length > 0) ? this.state.prHistory.slice(0, 8).map(pr => {
+          <div class="pr-pills-list" style="margin-bottom: 16px;">
+            ${(this.state.prHistory && this.state.prHistory.length > 0) ? this.state.prHistory.slice(0, 5).map(pr => {
               const def = EXERCISE_DATABASE[pr.exerciseId];
               return `
                 <div class="pr-feed-item">
@@ -1812,12 +1862,10 @@ class FitnessApp {
               `;
             }).join("") : `<p class="text-dim">Beat a baseline weight or E1RM during your workout to earn PR trophies!</p>`}
           </div>
-        </div>
 
-        <div class="pr-trophy-col">
           <h3>⚖️ Bodyweight &amp; Lean Mass Trend (Target: +0.25–0.5 lb/wk)</h3>
           <div class="pr-pills-list">
-            ${(this.state.bodyweightHistory && this.state.bodyweightHistory.length > 0) ? this.state.bodyweightHistory.slice(-6).reverse().map(bw => `
+            ${(this.state.bodyweightHistory && this.state.bodyweightHistory.length > 0) ? this.state.bodyweightHistory.slice(-4).reverse().map(bw => `
               <div class="pr-feed-item">
                 <span class="pr-trophy-icon">⚖️</span>
                 <div class="pr-feed-details">
@@ -2440,20 +2488,39 @@ class FitnessApp {
     let timerContent = "";
     if (timer.type === "rest") {
       const pct = Math.max(0, Math.min(100, ((timer.totalSeconds - timer.remaining) / timer.totalSeconds) * 100));
+      const radius = 18;
+      const circumference = 2 * Math.PI * radius;
+      const dashOffset = circumference - (pct / 100) * circumference;
+      const isMin = !!this.state.dockMinimized;
+
+      dock.classList.toggle("dock-minimized-pill", isMin);
+
       timerContent = `
+        <div class="dock-top-edge-bar"><div class="dock-top-edge-fill" style="width: ${pct}%"></div></div>
         <div class="dock-info">
-          <span class="dock-icon">⏱️</span>
+          <div class="timer-ring-wrapper" onclick="app.toggleDockMinimize()" title="Tap ring to minimize/expand dock">
+            <svg class="timer-ring-svg" width="44" height="44" viewBox="0 0 44 44">
+              <circle class="timer-ring-bg" cx="22" cy="22" r="${radius}" fill="none" stroke="#1e293b" stroke-width="4" />
+              <circle class="timer-ring-fg" cx="22" cy="22" r="${radius}" fill="none" stroke="#10b981" stroke-width="4"
+                stroke-dasharray="${circumference.toFixed(1)}" stroke-dashoffset="${dashOffset.toFixed(1)}" stroke-linecap="round"
+                transform="rotate(-90 22 22)" />
+            </svg>
+            <span class="timer-ring-center">⏱️</span>
+          </div>
           <div class="dock-labels">
-            <span class="dock-title">Rest Period: ${timer.exerciseName || "Between Sets"}</span>
+            ${!isMin ? `<span class="dock-title">Rest: ${timer.exerciseName || "Between Sets"}</span>` : ""}
             <span class="dock-time">${timerManager.formatTime(timer.remaining)}</span>
           </div>
         </div>
-        <div class="dock-progress-bar">
-          <div class="dock-progress-fill" style="width: ${pct}%"></div>
-        </div>
+        ${!isMin ? `
+          <div class="dock-progress-bar">
+            <div class="dock-progress-fill" style="width: ${pct}%"></div>
+          </div>
+        ` : ""}
         <div class="dock-controls">
           <button class="btn-dock-action" onclick="timerManager.addTime(30)">+30s</button>
-          <button class="btn-dock-action" onclick="timerManager.pauseResumeTimer()">${timer.status === "running" ? "Pause" : "Resume"}</button>
+          ${!isMin ? `<button class="btn-dock-action" onclick="timerManager.pauseResumeTimer()">${timer.status === "running" ? "Pause" : "Resume"}</button>` : ""}
+          <button class="btn-dock-action" onclick="app.toggleDockMinimize()" title="${isMin ? "Expand Timer" : "Minimize to Compact Pill"}">${isMin ? "⤢" : "—"}</button>
           <button class="btn-dock-dismiss" onclick="timerManager.stopTimer()">✕</button>
         </div>
       `;

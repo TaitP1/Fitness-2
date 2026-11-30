@@ -194,6 +194,127 @@ const AnatomyVisualizer = {
     `;
   },
 
+  // Generates Full-Body Weekly Volume Heatmap (Anterior & Posterior) shaded by weekly set counts
+  renderWeeklyHeatmap(weeklyMuscleSets = {}) {
+    const getSetCountForPart = (part) => {
+      switch (part) {
+        case "lats":
+        case "rhomboids":
+        case "upper_traps":
+        case "erectors":
+          return weeklyMuscleSets.lats || 0;
+        case "front_delts":
+        case "lateral_delts":
+        case "rear_delts":
+          return weeklyMuscleSets.lateral_delts || 0;
+        case "chest":
+          return weeklyMuscleSets.chest || 0;
+        case "biceps":
+        case "triceps":
+        case "forearms":
+          return weeklyMuscleSets.biceps || 0;
+        case "quads":
+          return weeklyMuscleSets.quads || 0;
+        case "hamstrings":
+          return weeklyMuscleSets.hamstrings || 0;
+        case "glutes":
+          return weeklyMuscleSets.glutes || 0;
+        case "calves":
+          return weeklyMuscleSets.calves || 0;
+        case "abs":
+        case "obliques":
+          return Math.max(2, Math.round((weeklyMuscleSets.quads || 0) * 0.5));
+        default:
+          return 0;
+      }
+    };
+
+    const getHeatColor = (part) => {
+      const sets = getSetCountForPart(part);
+      if (sets >= 12) return "#10b981"; // Optimal Hypertrophy Zone (12+ sets) -> Neon Emerald
+      if (sets >= 6) return "#38bdf8";  // Productive Zone (6-11 sets) -> Electric Sky Blue
+      if (sets >= 1) return "#f59e0b";  // Maintenance / Warming Up (1-5 sets) -> Amber
+      return "#334155";                 // Untrained (0 sets) -> Slate
+    };
+
+    const getHeatGlow = (part) => {
+      const sets = getSetCountForPart(part);
+      if (sets >= 12) return "filter: drop-shadow(0px 0px 6px rgba(16, 185, 129, 0.75));";
+      if (sets >= 6) return "filter: drop-shadow(0px 0px 4px rgba(56, 189, 248, 0.55));";
+      if (sets >= 1) return "filter: drop-shadow(0px 0px 3px rgba(245, 158, 11, 0.45));";
+      return "";
+    };
+
+    return `
+      <div class="heatmap-body-wrapper">
+        <div class="anatomy-views-wrapper">
+          <!-- Anterior Heatmap -->
+          <div class="anatomy-card">
+            <div class="anatomy-view-title">Anterior (Front)</div>
+            <svg viewBox="0 0 160 300" class="anatomy-svg" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="80" cy="22" r="14" fill="#1e293b" stroke="#475569" stroke-width="1.5" />
+              <path d="M74,36 L86,36 L88,48 L72,48 Z" fill="#1e293b" stroke="#475569" stroke-width="1" />
+              <path d="M68,48 Q74,42 78,48 L65,58 Z" fill="${getHeatColor('upper_traps')}" style="${getHeatGlow('upper_traps')}" />
+              <path d="M92,48 Q86,42 82,48 L95,58 Z" fill="${getHeatColor('upper_traps')}" style="${getHeatGlow('upper_traps')}" />
+              <path d="M50,56 Q62,50 64,62 Q58,74 48,68 Z" fill="${getHeatColor('front_delts')}" style="${getHeatGlow('front_delts')}" />
+              <path d="M110,56 Q98,50 96,62 Q102,74 112,68 Z" fill="${getHeatColor('front_delts')}" style="${getHeatGlow('front_delts')}" />
+              <path d="M46,62 Q52,56 50,72 Q44,70 46,62 Z" fill="${getHeatColor('lateral_delts')}" style="${getHeatGlow('lateral_delts')}" />
+              <path d="M114,62 Q108,56 110,72 Q116,70 114,62 Z" fill="${getHeatColor('lateral_delts')}" style="${getHeatGlow('lateral_delts')}" />
+              <path d="M64,54 L78,54 L78,82 Q62,84 60,68 Z" fill="${getHeatColor('chest')}" style="${getHeatGlow('chest')}" />
+              <path d="M96,54 L82,54 L82,82 Q98,84 100,68 Z" fill="${getHeatColor('chest')}" style="${getHeatGlow('chest')}" />
+              <rect x="42" y="74" width="11" height="26" rx="5" fill="${getHeatColor('biceps')}" style="${getHeatGlow('biceps')}" />
+              <rect x="107" y="74" width="11" height="26" rx="5" fill="${getHeatColor('biceps')}" style="${getHeatGlow('biceps')}" />
+              <rect x="38" y="105" width="11" height="34" rx="4" fill="${getHeatColor('forearms')}" style="${getHeatGlow('forearms')}" />
+              <rect x="111" y="105" width="11" height="34" rx="4" fill="${getHeatColor('forearms')}" style="${getHeatGlow('forearms')}" />
+              <rect x="72" y="86" width="7" height="9" rx="2" fill="${getHeatColor('abs')}" />
+              <rect x="81" y="86" width="7" height="9" rx="2" fill="${getHeatColor('abs')}" />
+              <rect x="72" y="98" width="7" height="10" rx="2" fill="${getHeatColor('abs')}" />
+              <rect x="81" y="98" width="7" height="10" rx="2" fill="${getHeatColor('abs')}" />
+              <path d="M59,86 Q68,96 70,120 L62,120 Q57,100 59,86 Z" fill="${getHeatColor('obliques')}" />
+              <path d="M101,86 Q92,96 90,120 L98,120 Q103,100 101,86 Z" fill="${getHeatColor('obliques')}" />
+              <path d="M60,128 Q56,155 61,192 L76,190 Q78,155 78,128 Z" fill="${getHeatColor('quads')}" style="${getHeatGlow('quads')}" />
+              <path d="M100,128 Q104,155 99,192 L84,190 Q82,155 82,128 Z" fill="${getHeatColor('quads')}" style="${getHeatGlow('quads')}" />
+              <ellipse cx="69" cy="198" rx="5" ry="4" fill="#1e293b" stroke="#475569" stroke-width="1" />
+              <ellipse cx="91" cy="198" rx="5" ry="4" fill="#1e293b" stroke="#475569" stroke-width="1" />
+              <path d="M62,206 Q58,225 64,265 L73,265 Q76,230 75,206 Z" fill="${getHeatColor('calves')}" style="${getHeatGlow('calves')}" />
+              <path d="M98,206 Q102,225 96,265 L87,265 Q84,230 85,206 Z" fill="${getHeatColor('calves')}" style="${getHeatGlow('calves')}" />
+            </svg>
+          </div>
+
+          <!-- Posterior Heatmap -->
+          <div class="anatomy-card">
+            <div class="anatomy-view-title">Posterior (Back)</div>
+            <svg viewBox="0 0 160 300" class="anatomy-svg" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="80" cy="22" r="14" fill="#1e293b" stroke="#475569" stroke-width="1.5" />
+              <path d="M72,36 L88,36 L98,54 L80,68 L62,54 Z" fill="${getHeatColor('upper_traps')}" style="${getHeatGlow('upper_traps')}" />
+              <path d="M80,68 L96,56 L90,92 L80,105 L70,92 L64,56 Z" fill="${getHeatColor('rhomboids')}" style="${getHeatGlow('rhomboids')}" />
+              <path d="M50,56 Q62,52 64,66 Q56,74 48,68 Z" fill="${getHeatColor('rear_delts')}" style="${getHeatGlow('rear_delts')}" />
+              <path d="M110,56 Q98,52 96,66 Q104,74 112,68 Z" fill="${getHeatColor('rear_delts')}" style="${getHeatGlow('rear_delts')}" />
+              <path d="M62,68 Q54,85 58,110 L74,106 Q68,85 64,68 Z" fill="${getHeatColor('lats')}" style="${getHeatGlow('lats')}" />
+              <path d="M98,68 Q106,85 102,110 L86,106 Q92,85 96,68 Z" fill="${getHeatColor('lats')}" style="${getHeatGlow('lats')}" />
+              <rect x="42" y="74" width="11" height="27" rx="5" fill="${getHeatColor('triceps')}" style="${getHeatGlow('triceps')}" />
+              <rect x="107" y="74" width="11" height="27" rx="5" fill="${getHeatColor('triceps')}" style="${getHeatGlow('triceps')}" />
+              <path d="M74,106 L86,106 L86,124 L74,124 Z" fill="${getHeatColor('erectors')}" style="${getHeatGlow('erectors')}" />
+              <path d="M58,126 Q56,155 77,155 L78,126 Z" fill="${getHeatColor('glutes')}" style="${getHeatGlow('glutes')}" />
+              <path d="M102,126 Q104,155 83,155 L82,126 Z" fill="${getHeatColor('glutes')}" style="${getHeatGlow('glutes')}" />
+              <path d="M60,158 Q57,175 62,192 L76,192 Q78,175 78,158 Z" fill="${getHeatColor('hamstrings')}" style="${getHeatGlow('hamstrings')}" />
+              <path d="M100,158 Q103,175 98,192 L84,192 Q82,175 82,158 Z" fill="${getHeatColor('hamstrings')}" style="${getHeatGlow('hamstrings')}" />
+              <path d="M60,204 Q55,225 64,265 L74,265 Q79,228 77,204 Z" fill="${getHeatColor('calves')}" style="${getHeatGlow('calves')}" />
+              <path d="M100,204 Q105,225 96,265 L86,265 Q81,228 83,204 Z" fill="${getHeatColor('calves')}" style="${getHeatGlow('calves')}" />
+            </svg>
+          </div>
+        </div>
+
+        <div class="heatmap-legend-strip">
+          <span class="hm-chip hm-opt">🟢 12+ Sets (Optimal Hypertrophy)</span>
+          <span class="hm-chip hm-prod">🔵 6–11 Sets (Building)</span>
+          <span class="hm-chip hm-maint">🟡 1–5 Sets (Active)</span>
+          <span class="hm-chip hm-zero">⚪ 0 Sets</span>
+        </div>
+      </div>
+    `;
+  },
+
   // Generates Biomechanical Form Illustration SVG based on exercise type
   renderExerciseGraphic(graphicType) {
     switch (graphicType) {
