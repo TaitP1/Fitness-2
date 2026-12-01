@@ -2996,3 +2996,125 @@ html, body {
   border-radius: 999px !important;
   gap: 10px !important;
 }
+
+/* ===================================================================
+   SIMPLIFIED UNCLUTTERED LAYOUT: COMPACT DRAWERS & INLINE STEPPERS
+   =================================================================== */
+
+.header-icon-btn {
+  padding: 6px 10px;
+  font-size: 14px;
+  min-width: 36px;
+  text-align: center;
+}
+
+.compact-options-drawer {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+
+.compact-options-drawer.warmup-drawer {
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+.compact-options-drawer.zone2-drawer {
+  border-color: rgba(6, 182, 212, 0.35);
+}
+
+.compact-options-summary {
+  list-style: none;
+  padding: 10px 14px;
+  font-size: 13px;
+  color: var(--text-main);
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  user-select: none;
+}
+
+.compact-options-summary::-webkit-details-marker {
+  display: none;
+}
+
+.drawer-chevron {
+  color: var(--text-muted);
+  font-size: 12px;
+  transition: transform 0.2s ease;
+}
+
+.compact-options-drawer[open] .drawer-chevron {
+  transform: rotate(180deg);
+}
+
+.compact-options-body {
+  padding: 12px 14px;
+  border-top: 1px solid var(--border-color);
+  background-color: rgba(15, 23, 42, 0.55);
+}
+
+.weight-stepper-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  width: 100%;
+  justify-content: center;
+}
+
+.btn-step {
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+  width: 26px;
+  height: 36px;
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.btn-step:hover, .btn-step:active {
+  background-color: var(--accent-emerald);
+  border-color: var(--accent-emerald);
+  color: #fff;
+}
+
+@media (min-width: 769px) {
+  .set-sub-target {
+    display: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .header-main-row {
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+  }
+
+  .header-left {
+    width: auto !important;
+  }
+
+  .header-right {
+    width: auto !important;
+    flex: 1;
+    justify-content: flex-end;
+    gap: 5px;
+  }
+
+  .btn-step {
+    width: 22px;
+    height: 38px;
+    font-size: 13px;
+  }
+}

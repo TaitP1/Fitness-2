@@ -322,14 +322,7 @@ class FitnessApp {
   }
 
   getWakeLockButtonLabel() {
-    if (!this.state.wakeLockEnabled) {
-      return "🌙 Screen Awake: OFF";
-    }
-    const isLocked = this.wakeLockSentinel && !this.wakeLockSentinel.released;
-    if (!("wakeLock" in navigator)) {
-      return "☀️ Screen Awake: ON";
-    }
-    return isLocked ? "☀️ Screen Awake: ON" : "☀️ Screen Awake: ON";
+    return this.state.wakeLockEnabled ? "☀️" : "🌙";
   }
 
   updateWakeLockUI() {
@@ -355,12 +348,12 @@ class FitnessApp {
 
   getNotificationButtonLabel() {
     if (!("Notification" in window)) {
-      return "🔕 Alerts: N/A";
+      return "🔕";
     }
     if (this.state.notificationsEnabled && Notification.permission === "granted") {
-      return "🔔 Alerts: ON";
+      return "🔔";
     }
-    return "🔕 Enable Alerts";
+    return "🔕";
   }
 
   updateNotificationsUI() {
@@ -570,38 +563,28 @@ class FitnessApp {
           <div class="header-left">
             <div class="app-logo">
               <span class="logo-icon">⚡</span>
-              <div class="logo-text">
-                <span class="logo-title">APEX HYPERTROPHY</span>
-                <span class="logo-sub">Science Progression Engine</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="header-center">
-            <div class="athlete-badge">
-              <span class="badge-dot"></span>
-              <strong>31y Male</strong> • 6ft • ${this.state.profile.weight || 180} lbs
+              <span class="logo-title">APEX</span>
             </div>
           </div>
 
           <div class="header-right">
-            <button id="notifToggleBtn" class="header-btn ${notifActive ? "btn-awake-on" : ""}" title="Enable Lock-Screen Timer &amp; Workout Accountability Notifications">
-              ${this.getNotificationButtonLabel()}
-            </button>
-            <button id="wakeLockToggleBtn" class="header-btn ${this.state.wakeLockEnabled ? "btn-awake-on" : ""}" title="Keep Phone Screen Awake during workouts">
-              ${this.getWakeLockButtonLabel()}
-            </button>
-            <button id="soundToggleBtn" class="header-btn" title="Toggle Beep Audio">
-              ${timerManager.soundEnabled ? "🔊 Sound On" : "🔇 Sound Off"}
-            </button>
             <div class="phase-selector-wrapper">
               <select id="phaseDropdown" class="phase-dropdown">
-                <option value="baseline" ${this.state.currentPhaseId === "baseline" ? "selected" : ""}>Week 1: Baseline Calibration</option>
-                <option value="hypertrophy_meso1" ${this.state.currentPhaseId === "hypertrophy_meso1" ? "selected" : ""}>Hypertrophy Meso 1 (Volume Accumulation)</option>
-                <option value="hypertrophy_meso2" ${this.state.currentPhaseId === "hypertrophy_meso2" ? "selected" : ""}>Hypertrophy Meso 2 (Dec-Feb Strength &amp; Stretch)</option>
-                <option value="functional_phase" ${this.state.currentPhaseId === "functional_phase" ? "selected" : ""}>Phase 2: Functional Fitness (March - May)</option>
+                <option value="baseline" ${this.state.currentPhaseId === "baseline" ? "selected" : ""}>Week 1: Baseline</option>
+                <option value="hypertrophy_meso1" ${this.state.currentPhaseId === "hypertrophy_meso1" ? "selected" : ""}>Meso 1: Hypertrophy</option>
+                <option value="hypertrophy_meso2" ${this.state.currentPhaseId === "hypertrophy_meso2" ? "selected" : ""}>Meso 2: Strength &amp; Stretch</option>
+                <option value="functional_phase" ${this.state.currentPhaseId === "functional_phase" ? "selected" : ""}>Phase 2: Functional</option>
               </select>
             </div>
+            <button id="notifToggleBtn" class="header-btn header-icon-btn ${notifActive ? "btn-awake-on" : ""}" title="Lock-Screen Notifications">
+              ${this.getNotificationButtonLabel()}
+            </button>
+            <button id="wakeLockToggleBtn" class="header-btn header-icon-btn ${this.state.wakeLockEnabled ? "btn-awake-on" : ""}" title="Keep Screen Awake">
+              ${this.getWakeLockButtonLabel()}
+            </button>
+            <button id="soundToggleBtn" class="header-btn header-icon-btn" title="Toggle Audio">
+              ${timerManager.soundEnabled ? "🔊" : "🔇"}
+            </button>
           </div>
         </div>
       </header>
@@ -662,7 +645,7 @@ class FitnessApp {
     if (soundBtn) {
       soundBtn.addEventListener("click", () => {
         timerManager.soundEnabled = !timerManager.soundEnabled;
-        soundBtn.innerHTML = timerManager.soundEnabled ? "🔊 Sound On" : "🔇 Sound Off";
+        soundBtn.innerHTML = timerManager.soundEnabled ? "🔊" : "🔇";
         timerManager.playBeep("tick");
       });
     }
@@ -737,114 +720,111 @@ class FitnessApp {
     const lastWorkoutDate = hist.length > 0 ? hist[hist.length - 1].date : "None";
     const prefTime = this.state.preferredReminderTime || "17:00";
 
+    const readinessBadgeText = readiness === "optimal" ? "🟢 Optimal" : (readiness === "moderate" ? "🟡 -0.5 RPE" : "🔴 Deload");
+    const activeModesList = [
+      isTravelMode ? "✈️ Travel" : null,
+      isExpressMode ? "⚡ Express" : null,
+      this.state.focusMode ? "🎯 Focus" : null
+    ].filter(Boolean).join(" • ");
+
     const modeToolbarHtml = `
-      <div class="workout-modes-toolbar">
-        <div class="rolling-queue-pill">
-          <span class="queue-icon">🔄</span>
-          <span><strong>Rolling Rotation:</strong> Cycle #${this.state.currentWeek} • Day ${dayIndex + 1} → Day ${nextDayInRotation} • <strong>Last Trained:</strong> ${lastWorkoutDate}</span>
-        </div>
-        <div class="mode-toggles-group">
-          <button class="btn-mode-toggle ${isTravelMode ? "mode-active-amber" : ""}" onclick="app.toggleTravelMode()">
-            ✈️ ${isTravelMode ? "Travel / Hotel Mode: ON (2-Day)" : "Travel / Busy-Week Mode"}
-          </button>
-          <button class="btn-mode-toggle ${isExpressMode ? "mode-active-cyan" : ""}" onclick="app.toggleExpressMode()">
-            ⚡ ${isExpressMode ? "Express Superset Mode: ON (45m)" : "Express / Superset Mode"}
-          </button>
-          <button class="btn-mode-toggle ${(isMeso2 ? this.state.strengthTopSetEnabled : this.state.forceStrengthTopSet) ? "mode-active-emerald" : ""}" onclick="app.toggleStrengthTopSet()">
-            🏋️ ${(isMeso2 ? this.state.strengthTopSetEnabled : this.state.forceStrengthTopSet) ? "Winter Top-Set (1x3-5 @ RPE 8): ON" : "Add 1x3-5 Strength Top-Set"}
-          </button>
-          <button class="btn-mode-toggle ${this.state.focusMode ? "mode-active-emerald" : ""}" onclick="app.toggleFocusMode()" title="Auto-collapse completed exercises into a single line so you focus on one movement at a time">
-            🎯 ${this.state.focusMode ? "Focus Mode: ON" : "Focus Mode (Collapse Done)"}
-          </button>
-          <button class="btn-mode-toggle" onclick="app.shiftScheduleForward()" title="Shift today's workout forward by 1 day without breaking your rotation">
-            ⏭️ Roll Forward 1 Day
-          </button>
-          <button class="btn-mode-toggle btn-ics-export" onclick="app.exportCalendarICS()" title="Export upcoming workout rotation with Lock-Screen Alarms (.ics)">
-            📅 Lock-Screen Calendar (.ics)
-          </button>
-        </div>
-      </div>
-
-      <!-- Pre-Workout Readiness, Accountability Alarm Time & Daily Hypertrophy Nutrition Bar -->
-      <div class="readiness-nutrition-bar">
-        <div class="rn-col">
-          <div class="rn-label">⚡ 10-Sec Readiness Check-In (Autoregulates Today's RPE &amp; Load):</div>
-          <div class="readiness-pills">
-            <button class="btn-readiness ${readiness === "optimal" ? "active-opt" : ""}" onclick="app.setReadinessLevel('optimal')">
-              🟢 100% Optimal
+      <details class="compact-options-drawer">
+        <summary class="compact-options-summary">
+          <span>⚙️ <strong>Options &amp; Check-In</strong> • Cycle #${this.state.currentWeek} (Day ${dayIndex + 1}→${nextDayInRotation}) • ${readinessBadgeText}${activeModesList ? ` • ${activeModesList}` : ""}</span>
+          <span class="drawer-chevron">▾</span>
+        </summary>
+        <div class="compact-options-body">
+          <div class="mode-toggles-group">
+            <button class="btn-mode-toggle ${isTravelMode ? "mode-active-amber" : ""}" onclick="app.toggleTravelMode()">
+              ✈️ ${isTravelMode ? "Travel Mode: ON" : "Travel Mode"}
             </button>
-            <button class="btn-readiness ${readiness === "moderate" ? "active-mod" : ""}" onclick="app.setReadinessLevel('moderate')">
-              🟡 Moderate Fatigue (-0.5 RPE)
+            <button class="btn-mode-toggle ${isExpressMode ? "mode-active-cyan" : ""}" onclick="app.toggleExpressMode()">
+              ⚡ ${isExpressMode ? "Express (45m): ON" : "Express Mode"}
             </button>
-            <button class="btn-readiness ${readiness === "low" ? "active-low" : ""}" onclick="app.setReadinessLevel('low')">
-              🔴 Low Sleep / Sore (-1 RPE &amp; -5% Load)
+            <button class="btn-mode-toggle ${(isMeso2 ? this.state.strengthTopSetEnabled : this.state.forceStrengthTopSet) ? "mode-active-emerald" : ""}" onclick="app.toggleStrengthTopSet()">
+              🏋️ ${(isMeso2 ? this.state.strengthTopSetEnabled : this.state.forceStrengthTopSet) ? "1x3-5 Top-Set: ON" : "1x3-5 Top-Set"}
+            </button>
+            <button class="btn-mode-toggle ${this.state.focusMode ? "mode-active-emerald" : ""}" onclick="app.toggleFocusMode()">
+              🎯 ${this.state.focusMode ? "Focus Mode: ON" : "Focus Mode"}
+            </button>
+            <button class="btn-mode-toggle" onclick="app.shiftScheduleForward()">
+              ⏭️ Roll Forward 1d
+            </button>
+            <button class="btn-mode-toggle btn-ics-export" onclick="app.exportCalendarICS()">
+              📅 Calendar (.ics)
             </button>
           </div>
-        </div>
 
-        <div class="rn-col">
-          <div class="rn-label">🥩 Daily Hypertrophy Recovery &amp; Bodyweight (6ft • ${this.state.profile.weight || 180} lbs):</div>
-          <div class="nutrition-habits-row">
-            <label class="habit-chip ${todayNutr.protein ? "chip-done" : ""}">
-              <input type="checkbox" ${todayNutr.protein ? "checked" : ""} onchange="app.toggleNutritionHabit('protein', this.checked)">
-              🥩 180g+ Protein
-            </label>
-            <label class="habit-chip ${todayNutr.creatine ? "chip-done" : ""}">
-              <input type="checkbox" ${todayNutr.creatine ? "checked" : ""} onchange="app.toggleNutritionHabit('creatine', this.checked)">
-              ⚡ 5g Creatine
-            </label>
-            <label class="habit-chip ${todayNutr.hydration ? "chip-done" : ""}">
-              <input type="checkbox" ${todayNutr.hydration ? "checked" : ""} onchange="app.toggleNutritionHabit('hydration', this.checked)">
-              💧 3L+ Hydration
-            </label>
-            <div class="bw-quick-log">
-              <input type="number" step="0.2" id="quickBwInput" class="bw-input" value="${this.state.profile.weight || 180}" placeholder="lbs">
-              <button type="button" class="btn-bw-save" onclick="app.logBodyweightEntry()">⚖️ Log BW</button>
+          <div class="readiness-nutrition-bar" style="margin-bottom: 0; margin-top: 10px;">
+            <div class="rn-col">
+              <div class="rn-label">⚡ Readiness Check-In:</div>
+              <div class="readiness-pills">
+                <button class="btn-readiness ${readiness === "optimal" ? "active-opt" : ""}" onclick="app.setReadinessLevel('optimal')">🟢 100% Optimal</button>
+                <button class="btn-readiness ${readiness === "moderate" ? "active-mod" : ""}" onclick="app.setReadinessLevel('moderate')">🟡 Fatigue (-0.5 RPE)</button>
+                <button class="btn-readiness ${readiness === "low" ? "active-low" : ""}" onclick="app.setReadinessLevel('low')">🔴 Sore (-1 RPE / -5%)</button>
+              </div>
             </div>
-            <div class="reminder-time-box" title="Preferred time for .ics Lock-Screen Alarms">
-              <span>🔔 Alarm:</span>
-              <select class="reminder-time-select" onchange="app.setPreferredReminderTime(this.value)">
-                <option value="06:00" ${prefTime === "06:00" ? "selected" : ""}>6:00 AM</option>
-                <option value="12:00" ${prefTime === "12:00" ? "selected" : ""}>12:00 PM</option>
-                <option value="17:00" ${prefTime === "17:00" ? "selected" : ""}>5:00 PM</option>
-                <option value="18:30" ${prefTime === "18:30" ? "selected" : ""}>6:30 PM</option>
-              </select>
+            <div class="rn-col">
+              <div class="rn-label">🥩 Daily Recovery &amp; BW (${this.state.profile.weight || 180} lbs):</div>
+              <div class="nutrition-habits-row">
+                <label class="habit-chip ${todayNutr.protein ? "chip-done" : ""}">
+                  <input type="checkbox" ${todayNutr.protein ? "checked" : ""} onchange="app.toggleNutritionHabit('protein', this.checked)"> 180g Protein
+                </label>
+                <label class="habit-chip ${todayNutr.creatine ? "chip-done" : ""}">
+                  <input type="checkbox" ${todayNutr.creatine ? "checked" : ""} onchange="app.toggleNutritionHabit('creatine', this.checked)"> 5g Creatine
+                </label>
+                <label class="habit-chip ${todayNutr.hydration ? "chip-done" : ""}">
+                  <input type="checkbox" ${todayNutr.hydration ? "checked" : ""} onchange="app.toggleNutritionHabit('hydration', this.checked)"> 3L Water
+                </label>
+                <div class="bw-quick-log">
+                  <input type="number" step="0.2" id="quickBwInput" class="bw-input" value="${this.state.profile.weight || 180}">
+                  <button type="button" class="btn-bw-save" onclick="app.logBodyweightEntry()">Log BW</button>
+                </div>
+                <div class="reminder-time-box">
+                  <select class="reminder-time-select" onchange="app.setPreferredReminderTime(this.value)">
+                    <option value="06:00" ${prefTime === "06:00" ? "selected" : ""}>6:00 AM</option>
+                    <option value="12:00" ${prefTime === "12:00" ? "selected" : ""}>12:00 PM</option>
+                    <option value="17:00" ${prefTime === "17:00" ? "selected" : ""}>5:00 PM</option>
+                    <option value="18:30" ${prefTime === "18:30" ? "selected" : ""}>6:30 PM</option>
+                  </select>
+                </div>
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      </details>
     `;
 
-    // Daily Dynamic Warm-Up Section
+    // Collapsible Daily Dynamic Warm-Up Section
     let warmupHtml = "";
     if (currentWorkout.warmup && currentWorkout.warmup.length > 0) {
       warmupHtml = `
-        <div class="workout-warmup-card">
-          <div class="warmup-card-header">
-            <div class="warmup-title-group">
-              <span class="warmup-badge">Daily Movement Prep</span>
-              <h3>🔥 Dynamic Warm-Up Routine</h3>
+        <details class="compact-options-drawer warmup-drawer">
+          <summary class="compact-options-summary">
+            <span>🔥 <strong>Dynamic Warm-Up Routine</strong> (${currentWorkout.warmup.length} drills • 5 mins)</span>
+            <span class="drawer-chevron">▾</span>
+          </summary>
+          <div class="compact-options-body">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+              <span class="warmup-desc" style="margin:0;">Active mobility drills before loading:</span>
+              <button class="btn-warmup-timer" onclick="timerManager.startRestTimer(300, 'Dynamic Warm-Up (5 min)')">⏱️ 5-Min Timer</button>
             </div>
-            <button class="btn-warmup-timer" onclick="timerManager.startRestTimer(300, 'Dynamic Warm-Up (5 min)')">
-              ⏱️ Start 5-Min Warmup Timer
-            </button>
+            <div class="warmup-drills-grid">
+              ${currentWorkout.warmup.map((drill, dIdx) => `
+                <div class="warmup-drill-item" id="drill_${dayIndex}_${dIdx}">
+                  <input type="checkbox" id="chk_drill_${dayIndex}_${dIdx}" class="warmup-chk" onchange="this.parentElement.classList.toggle('drill-done', this.checked)">
+                  <label for="chk_drill_${dayIndex}_${dIdx}" class="warmup-drill-label">
+                    <div class="drill-name-row">
+                      <strong class="drill-name">${drill.name}</strong>
+                      <span class="drill-presc">${drill.prescription}</span>
+                    </div>
+                    <span class="drill-note">${drill.note}</span>
+                  </label>
+                </div>
+              `).join("")}
+            </div>
           </div>
-          <p class="warmup-desc">Complete these active mobility drills to lubricate joints and potentiate neuromuscular firing before heavy loading:</p>
-          <div class="warmup-drills-grid">
-            ${currentWorkout.warmup.map((drill, dIdx) => `
-              <div class="warmup-drill-item" id="drill_${dayIndex}_${dIdx}">
-                <input type="checkbox" id="chk_drill_${dayIndex}_${dIdx}" class="warmup-chk" onchange="this.parentElement.classList.toggle('drill-done', this.checked)">
-                <label for="chk_drill_${dayIndex}_${dIdx}" class="warmup-drill-label">
-                  <div class="drill-name-row">
-                    <strong class="drill-name">${drill.name}</strong>
-                    <span class="drill-presc">${drill.prescription}</span>
-                  </div>
-                  <span class="drill-note">${drill.note}</span>
-                </label>
-              </div>
-            `).join("")}
-          </div>
-        </div>
+        </details>
       `;
     }
 
@@ -885,31 +865,21 @@ class FitnessApp {
       const hasTopSetOnCard = useStrengthTopSet && isPrimaryCompound && exIdx < 3;
       const topSetWeight = (autoTarget.e1rm > 0) ? getOptimalWeight(autoTarget.e1rm, 4, 8.0) : (targetWeight ? Math.round((parseFloat(targetWeight) * 1.1) / 2.5) * 2.5 : "");
 
-      // Last Session reference line
-      const lastSessionLineHtml = lastLog ? `
-        <div class="last-session-ref-line">
-          <span class="last-ref-pill">🕒 Last (${lastLog.source === "history" ? lastLog.date : "Baseline"}): <strong>${lastLog.weight} lbs × ${lastLog.reps} @ RPE ${lastLog.rpe}</strong></span>
-          <span class="last-ref-reason">${autoTarget.reason}${readiness !== "optimal" ? ` (Readiness: ${readiness.toUpperCase()})` : ""}</span>
-        </div>
-      ` : `
-        <div class="last-session-ref-line">
-          <span class="last-ref-pill">🕒 Last Session: <em>No prior log — enter working weight today to calibrate</em></span>
-        </div>
-      `;
-
+      // Single unified Target + Last Session summary strip
+      const lastSessionLineHtml = "";
       let e1rmDisplay = "";
       if (targetWeight && autoTarget.e1rm > 0) {
+        const lastStr = lastLog ? `• Last: ${lastLog.weight} lbs × ${lastLog.reps}` : "";
         e1rmDisplay = `
           <div class="calc-target-badge">
-            <span class="badge-icon">🎯</span>
-            <span>Optimal Target: <strong>${targetWeight} lbs × ${targetReps} reps</strong> (Prescribed: ${exItem.reps} @ RPE ${adjustedTargetRPE})</span>
-            <small class="e1rm-ref">E1RM: ${autoTarget.e1rm} lbs</small>
+            <span>🎯 <strong>Target: ${targetWeight} lbs × ${targetReps}</strong> <small style="color:var(--text-muted);">(${exItem.reps} @ RPE ${adjustedTargetRPE} ${lastStr})</small></span>
+            <small class="e1rm-ref">1RM: ${autoTarget.e1rm}</small>
           </div>
         `;
       } else {
         e1rmDisplay = `
           <div class="calc-target-badge baseline-alert">
-            <span>⚙️ Calibration Mode: Log working weight &amp; RPE today to auto-calculate future targets</span>
+            <span>⚙️ Log weight &amp; RPE today to auto-calculate future targets</span>
           </div>
         `;
       }
@@ -973,16 +943,12 @@ class FitnessApp {
             </td>
             <td class="col-target">${rowPrescLabel}</td>
             <td class="col-input col-weight">
-              <div class="weight-input-wrapper">
+              <div class="weight-stepper-inline">
+                <button type="button" class="btn-step" onclick="app.adjustSetWeight('${setKey}', -2.5, ${autoTarget.e1rm || 0}, ${defaultRowReps}, ${defaultRowRpe})">−</button>
                 <input type="number" step="2.5" class="set-input set-weight-input" id="weight_${setKey}" 
                   value="${savedSet.weight !== undefined && savedSet.weight !== null ? savedSet.weight : ""}" placeholder="lbs"
                   onchange="app.updateSet('${setKey}', 'weight', this.value, ${autoTarget.e1rm || 0}, ${defaultRowReps}, ${defaultRowRpe})">
-                <div class="weight-quick-btns">
-                  <button type="button" class="btn-w-adj" onclick="app.adjustSetWeight('${setKey}', -5, ${autoTarget.e1rm || 0}, ${defaultRowReps}, ${defaultRowRpe})">-5</button>
-                  <button type="button" class="btn-w-adj" onclick="app.adjustSetWeight('${setKey}', -2.5, ${autoTarget.e1rm || 0}, ${defaultRowReps}, ${defaultRowRpe})">-2.5</button>
-                  <button type="button" class="btn-w-adj" onclick="app.adjustSetWeight('${setKey}', 2.5, ${autoTarget.e1rm || 0}, ${defaultRowReps}, ${defaultRowRpe})">+2.5</button>
-                  <button type="button" class="btn-w-adj" onclick="app.adjustSetWeight('${setKey}', 5, ${autoTarget.e1rm || 0}, ${defaultRowReps}, ${defaultRowRpe})">+5</button>
-                </div>
+                <button type="button" class="btn-step" onclick="app.adjustSetWeight('${setKey}', 2.5, ${autoTarget.e1rm || 0}, ${defaultRowReps}, ${defaultRowRpe})">+</button>
               </div>
             </td>
             <td class="col-input col-reps">
@@ -1009,12 +975,9 @@ class FitnessApp {
         `;
       }
 
-      const inlineMusclesHtml = `
-        <div class="inline-muscle-chips">
-          ${(exDef.primaryMuscles || []).map(m => `<span class="m-chip m-chip-pri">🎯 ${AnatomyVisualizer.muscleLabels[m] ? AnatomyVisualizer.muscleLabels[m].split(" (")[0] : m}</span>`).join("")}
-          ${(exDef.secondaryMuscles || []).slice(0, 2).map(m => `<span class="m-chip m-chip-sec">${AnatomyVisualizer.muscleLabels[m] ? AnatomyVisualizer.muscleLabels[m].split(" (")[0] : m}</span>`).join("")}
-        </div>
-      `;
+      const primaryMuscleLabel = (exDef.primaryMuscles && exDef.primaryMuscles[0])
+        ? (AnatomyVisualizer.muscleLabels[exDef.primaryMuscles[0]] || exDef.primaryMuscles[0]).split(" (")[0]
+        : exDef.focus.toUpperCase();
 
       const allSetsDoneForEx = (completedSets.length >= effectiveSetsCount && effectiveSetsCount > 0);
       const cardCollapseKey = `${modePrefix}_d${dayIndex + 1}_${effectiveExId}`;
@@ -1032,30 +995,21 @@ class FitnessApp {
           <div class="exercise-card-header">
             <div class="ex-header-info">
               <div class="ex-pattern-tag">
-                ${showSupersetBadge ? `<span class="superset-badge">⚡ SUPERSET ${supersetPairLabel}</span> ` : ""}
-                ${exDef.pattern} • Focus: ${exDef.focus.toUpperCase()}
-                ${allSetsDoneForEx ? `<span class="done-card-pill">✓ ${completedSets.length}/${effectiveSetsCount} Sets Logged${bestCompletedSummary}</span>` : ""}
+                ${showSupersetBadge ? `<span class="superset-badge">⚡ ${supersetPairLabel}</span> ` : ""}
+                🎯 ${primaryMuscleLabel} • Rest: ${effectiveRest}s
+                ${allSetsDoneForEx ? `<span class="done-card-pill">✓ ${completedSets.length}/${effectiveSetsCount}${bestCompletedSummary}</span>` : ""}
               </div>
               <h3 class="ex-name" onclick="app.openExerciseModal('${effectiveExId}', '${subKey}')">${exDef.name}</h3>
-              <div class="ex-tempo-rest">
-                <span class="tempo-tag">Tempo: ${exDef.tempo}</span>
-                <span class="rest-tag">Rest: ${effectiveRest}s</span>
-                ${hasTopSetOnCard ? `<span class="topset-tag">🏋️ 1x3-5 Top-Set + Back-Offs</span>` : `<span class="science-tag">${exDef.category === "hypertrophy" ? "High Tension Hypertrophy" : "Functional Power"}</span>`}
-              </div>
-              ${inlineMusclesHtml}
             </div>
             <div class="ex-header-actions">
               <button class="btn-guide" onclick="app.openExerciseModal('${effectiveExId}', '${subKey}')">
-                🔍 Form Guide &amp; Muscles
+                🔍 Guide
               </button>
               <button class="btn-swap-exercise" onclick="app.openExerciseModal('${effectiveExId}', '${subKey}')">
                 🔁 Swap
               </button>
-              <button class="btn-quick-rest" data-quick-rest="${effectiveRest}" data-exercise-name="${exDef.name}">
-                ⏱️ ${effectiveRest}s Rest
-              </button>
               <button class="btn-card-collapse" onclick="app.toggleCardCollapse('${cardCollapseKey}', ${isCardCollapsed})" title="Collapse or Expand Exercise Card">
-                ${isCardCollapsed ? "▼ Expand" : "▲"}
+                ${isCardCollapsed ? "▼" : "▲"}
               </button>
             </div>
           </div>
@@ -1063,12 +1017,11 @@ class FitnessApp {
           <div class="exercise-card-Collapsible-body ${isCardCollapsed ? "hidden" : ""}">
             ${isSwapped ? `
               <div class="swapped-notice-bar">
-                <span>Substituted from original: <strong>${EXERCISE_DATABASE[originalExId] ? EXERCISE_DATABASE[originalExId].name : originalExId}</strong></span>
-                <button class="btn-undo-swap" onclick="app.resetSubstitution('${subKey}')">↩️ Reset to Original</button>
+                <span>Swapped from: <strong>${EXERCISE_DATABASE[originalExId] ? EXERCISE_DATABASE[originalExId].name : originalExId}</strong></span>
+                <button class="btn-undo-swap" onclick="app.resetSubstitution('${subKey}')">↩️ Reset</button>
               </div>
             ` : ""}
 
-            ${lastSessionLineHtml}
             ${e1rmDisplay}
             ${progressionHtml}
 
@@ -1077,21 +1030,17 @@ class FitnessApp {
                 <thead>
                   <tr>
                     <th class="col-setnum">Set</th>
-                    <th class="col-target">Prescription</th>
+                    <th class="col-target">Target</th>
                     <th class="col-weight">Weight (lbs)</th>
                     <th class="col-reps">Reps</th>
                     <th class="col-rpe">RPE</th>
-                    <th class="col-action">Action</th>
+                    <th class="col-action">Log</th>
                   </tr>
                 </thead>
                 <tbody>
                   ${setsRows}
                 </tbody>
               </table>
-            </div>
-
-            <div class="exercise-coaching-tip">
-              <strong>Key Cue:</strong> ${exDef.cues[0]}
             </div>
           </div>
         </div>
@@ -1114,77 +1063,66 @@ class FitnessApp {
       `;
     }
 
-    // Optional 15-20 Minute Winter Zone 2 / Conditioning Finisher Checklist
+    // Collapsible Optional 15-20 Minute Winter Zone 2 / Conditioning Finisher Checklist
     let zone2FinisherHtml = "";
     if (this.state.currentPhaseId !== "functional_phase" && typeof ZONE2_FINISHER_PROTOCOLS !== "undefined") {
       zone2FinisherHtml = `
-        <div class="zone2-finisher-card">
-          <div class="warmup-card-header">
-            <div class="warmup-title-group">
-              <span class="zone2-badge">Winter Aerobic Base Builder (Optional)</span>
-              <h3>🫁 15–20 Min Zone 2 / Conditioning Finisher</h3>
+        <details class="compact-options-drawer zone2-drawer" style="margin-top: 16px;">
+          <summary class="compact-options-summary">
+            <span>🫁 <strong>Zone 2 Aerobic Finisher</strong> (Optional 15–20 mins)</span>
+            <span class="drawer-chevron">▾</span>
+          </summary>
+          <div class="compact-options-body">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+              <span class="warmup-desc" style="margin:0;">130–145 BPM steady state for Spring conditioning:</span>
+              <div class="zone2-timer-btns">
+                <button class="btn-zone2-timer" onclick="timerManager.startRestTimer(900, 'Zone 2 Finisher (15 min)')">⏱️ 15m Timer</button>
+                <button class="btn-zone2-timer" onclick="timerManager.startRestTimer(1200, 'Zone 2 Finisher (20 min)')">⏱️ 20m Timer</button>
+              </div>
             </div>
-            <div class="zone2-timer-btns">
-              <button class="btn-zone2-timer" onclick="timerManager.startRestTimer(900, 'Zone 2 Aerobic Finisher (15 min)')">
-                ⏱️ 15-Min Zone 2 Timer
-              </button>
-              <button class="btn-zone2-timer" onclick="timerManager.startRestTimer(1200, 'Zone 2 Aerobic Finisher (20 min)')">
-                ⏱️ 20-Min Zone 2 Timer
-              </button>
+            <div class="warmup-drills-grid">
+              ${ZONE2_FINISHER_PROTOCOLS.map((z, zIdx) => {
+                const zKey = `${this.state.currentWeek}_d${dayIndex + 1}_${z.id}`;
+                const isDone = !!(this.state.zone2Checked && this.state.zone2Checked[zKey]);
+                return `
+                  <div class="warmup-drill-item ${isDone ? "drill-done" : ""}" id="z2_${zIdx}">
+                    <input type="checkbox" id="chk_z2_${zIdx}" class="warmup-chk" ${isDone ? "checked" : ""}
+                      onchange="app.toggleZone2Checklist('${zKey}', this.checked)">
+                    <label for="chk_z2_${zIdx}" class="warmup-drill-label">
+                      <div class="drill-name-row">
+                        <strong class="drill-name">${z.name}</strong>
+                        <span class="drill-presc">${z.hrTarget}</span>
+                      </div>
+                      <span class="drill-note">${z.prescription}</span>
+                    </label>
+                  </div>
+                `;
+              }).join("")}
             </div>
           </div>
-          <p class="warmup-desc">Builds mitochondrial density, capillary beds, and cardiac output during Winter Hypertrophy so your aerobic engine is primed for the March–May Functional Fitness Phase:</p>
-          <div class="warmup-drills-grid">
-            ${ZONE2_FINISHER_PROTOCOLS.map((z, zIdx) => {
-              const zKey = `${this.state.currentWeek}_d${dayIndex + 1}_${z.id}`;
-              const isDone = !!(this.state.zone2Checked && this.state.zone2Checked[zKey]);
-              return `
-                <div class="warmup-drill-item ${isDone ? "drill-done" : ""}" id="z2_${zIdx}">
-                  <input type="checkbox" id="chk_z2_${zIdx}" class="warmup-chk" ${isDone ? "checked" : ""}
-                    onchange="app.toggleZone2Checklist('${zKey}', this.checked)">
-                  <label for="chk_z2_${zIdx}" class="warmup-drill-label">
-                    <div class="drill-name-row">
-                      <strong class="drill-name">${z.name}</strong>
-                      <span class="drill-presc">${z.hrTarget}</span>
-                    </div>
-                    <span class="drill-note"><strong>${z.prescription}</strong> — ${z.note}</span>
-                  </label>
-                </div>
-              `;
-            }).join("")}
-          </div>
-        </div>
+        </details>
       `;
     }
 
     container.innerHTML = `
-      <div class="workout-view-header">
+      <div class="workout-view-header" style="margin-bottom: 12px;">
         <div class="view-title-block">
-          <div class="phase-breadcrumb">
-            <span class="phase-tag">${isTravelMode ? "✈️ Travel / Hotel-Gym Full-Body" : currentPhase.name}</span>
-            <span class="week-tag">Cycle #${this.state.currentWeek}</span>
-            ${isExpressMode ? `<span class="week-tag" style="background: rgba(6, 182, 212, 0.2); color: #38bdf8;">⚡ 45-Min Express</span>` : ""}
-          </div>
           <h2 class="workout-heading">${currentWorkout.name}</h2>
-          <p class="workout-desc">${isTravelMode ? "High-efficiency 35–45 minute Dumbbell & Bodyweight routine designed to preserve muscle mass and strength while traveling or on a busy schedule." : currentPhase.description}</p>
         </div>
-
         <div class="workout-controls-top">
           <button class="btn-finish-workout" onclick="app.completeWorkoutSession()">
-            🏁 Finish &amp; Advance Rotation
+            🏁 Finish Workout
           </button>
         </div>
       </div>
-
-      ${modeToolbarHtml}
 
       <!-- Rolling Days Selector Bar -->
       <div class="days-selector-bar" style="${isTravelMode ? "grid-template-columns: repeat(2, 1fr);" : ""}">
         ${daysHtml}
       </div>
 
+      ${modeToolbarHtml}
       ${warmupHtml}
-
       ${metconHtml}
 
       <!-- Exercise Cards List -->
